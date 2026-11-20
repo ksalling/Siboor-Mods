@@ -57,7 +57,12 @@ def render_variant_comparison(out_dir: str):
             "tool": translate_shape(load_brep(tool_meta["[a]_toolhead"]["brep"]), 0, dy, dz),
             "shroud": translate_shape(load_brep(tool_meta["[a]_v6chp_shroud_mount"]["brep"]), 0, dy, dz),
             "stepper": translate_shape(load_brep(carriage_meta["Nema 14 Stepper"]["brep"]), 0, dy, dz),
-            "adapter5015": translate_shape(load_brep(carriage_meta["5015_adapter"]["brep"]), 0, dy, dz),
+            "adapter5015": translate_shape(
+                load_brep((carriage_meta.get("5015_adapter") or carriage_meta["5015_adapter_10mm_ziptie"])["brep"]),
+                0,
+                dy,
+                dz,
+            ),
         }
 
     ca = shifted_commons(VARIANT_A_DY, VARIANT_A_DZ)

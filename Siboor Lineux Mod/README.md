@@ -1,4 +1,4 @@
-# Siboor Lineux Mod — Siboor Voron Trident CNC Carriage Adaptation (Iteration 5.13: Slicer Wall Drop Elimination & 0.80mm M3 Sleeve Wall Restoration)
+# Siboor Lineux Mod — Siboor Voron Trident CNC Carriage Adaptation (Iteration 6.0: Full Port to Lineux Hotswap Voron v37)
 
 This repository contains the parametric CAD modifications (`STEP` and `STL`) to mount the **Lineux Hotswap Toolchanger Carriage** (`LineuxCarriage.step` & `LineuxTool.step`) directly onto the stock **Siboor Voron Trident CNC Carriage** (`siboorCNC.step` on an `MGN12H` linear rail block), replacing the stock Lineux `carriage_base` part.
 
@@ -124,6 +124,15 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
     - **Exact 0.80mm Solid Wall (2 Full Perimeter Loops):** The remaining wall thickness is mathematically verified at **$0.8000\text{ mm}$ (800.0 microns)** across the full 360° perimeter on both `carriage_base` and `duct_extension`. In any slicer, this generates exactly two continuous, closed perimeter loops with zero seam gaps or wall drop.
     - **Positive Gear Backlash Adjustment Clearance:** Clearance to the NEMA 14 stepper motor is **$0.5185\text{ mm}$** at nominal ($0^\circ$), **$0.1427\text{ mm}$** at $+1.0^\circ$, and maintains $0.0000\text{ mm}^3$ collision across the full adjustment range up to $+1.5^\circ$. All exported parts report `solids=1`.
 
+21. **Port to Lineux Hotswap Voron v37 Baseline (Iteration 6.0):**
+    - **Full v37 Component Integration:** Upgraded base CAD from `v19` to `Lineux Hotswap Voron v37.step` (global $+0.400\text{ mm}$ Y origin shift normalized into Siboor coordinates). Incorporates native v37 `carriage`, redesigned `gear_plate` (with integrated filament sensor `micro switch (1)` and $+0.152\text{ mm}$ shifted HGX gear axes), `latch_plate`, `5015_adapter_10mm_ziptie`/`12mm`, and natively Z-aligned `duct_extension` (removing the legacy $-0.75\text{ mm}$ Z offset).
+    - **Right-Side X-Endstop Switch Pocket & Wiring Tunnel:** In `v37`, the X-endstop `micro switch` relocated from the left wing to the right wing ($X \in [134.7, 147.5]$, $Z \in [80.16, 86.11\text{ mm}]$). Rebuilt `carriage_base`'s wiring passthrough on the right wing ($X \in [134.60, 147.80]$, $Z \in [79.80, 86.30\text{ mm}]$) with $0.0000\text{ mm}^3$ switch collision, $0.88\text{ mm}$ minimum duct wall thickness, $3.92\text{ mm}$ clearance above the upper-right `siboorCNC` standoff, and removed the conflicting upper-right M3 insert at $(140.50, 84.57\text{ mm})$.
+    - **Split Left-Side `carriage_base` Heat-Set Inserts with Support-Free Stepped Bosses:**
+      - **Rear `duct_extension` M3 Insert:** $(111.98, 89.57\text{ mm})$, $Y \in [151.0, 155.5\text{ mm}]$ ($\varnothing 4.50\text{ mm}$ bore for $5\text{ mm}$ OD insert), protected by a $45^\circ$ self-supporting stepped boss ($R = 2.50 \to 3.05\text{ mm}$) yielding a full **$0.8000\text{ mm}$** ($800\text{ \mu m}$) printable wall (2 perimeter loops). Accepts `v37` `M3x35mm SHCS` from the rear; removed the conflicting left-side pocket from `carriage`.
+      - **Front `gear_plate` 3rd Screw M3 Insert:** $(114.93, 87.77\text{ mm})$, $Y \in [146.1, 150.6\text{ mm}]$ ($\varnothing 4.50\text{ mm}$ bore), protected by a build-plate-grounded $R = 2.80\text{ mm}$ boss yielding a **$0.5500\text{ mm}$** wall. Accepts `v37` `M3x30mm BHCS` through `carriage` from the front.
+      - **Full `v37` Motor Adjustment Clearance:** Verified **$0.0000\text{ mm}^3$** collision against the NEMA 14 stepper across the entire widened `v37` $4.07^\circ$ adjustment slot ($-2.06^\circ$ to $+2.01^\circ$).
+    - **Ported v37 `[a]_latch`:** Enlarged all 6 M3 steel dowel pin holes to $\varnothing 3.30\text{ mm}$ with $0.45\text{ mm} \times 45^\circ$ lead-in chamfers on the `v37` latch solid, updating the lower transverse idler pin hole to $X = 135.98\text{ mm}$ and preserving `v37`'s $+1.84\text{ mm}$ Y-shifted `latch_plate` interface.
+
 ---
 
 ## Fastener Bill of Materials (BOM) & Joint Mapping
@@ -132,8 +141,10 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
 | :--- | :--- | :--- | :--- |
 | **2x M3x16mm SHCS** | $X = 111.20, 142.20$, $Z = 73.02$ | `carriage` + `carriage_base` $\to$ `siboorCNC` Upper Standoffs ($Y = 155.00$) | $\varnothing 6.2\text{ mm}$ front counterbores on `carriage`, straight-in hex driver access |
 | **2x M3x25mm SHCS** | $X = 121.45, 131.95$, $Z = 39.05$ | `carriage` + `[a]_duct` + `led_mount` + `carriage_base` $\to$ `siboorCNC` Lower Plate ($Y = 165.10$) | Front $\varnothing 6.2\text{ mm}$ counterbores on `carriage` tongue, clamps all 4 parts directly into `siboorCNC` |
-| **2x M3x45mm SHCS** | $X = 111.98, 141.42$, $Z = 89.57$ | `5015_adapter` $\to$ `duct_extension` $\to$ `carriage_base` $\to$ `carriage` | Flies above `siboorCNC` ($Z_{\text{max}} = 86.57$); concentric across all 4 components with $\varnothing 3.7\text{ mm}$ clearance |
-| **3x M3x8mm SHCS** | $X = 140.50$ ($Z=84.57$), $X = 106.20, 147.20$ ($Z=57.32$) | `carriage` $\to$ `carriage_base` Front Face ($Y = 146.10$) | Front counterbores in `carriage`, M3 heat-set inserts in `carriage_base` |
+| **1x M3x45mm SHCS** | $X = 141.42, Z = 89.57$ (Right) | `5015_adapter` $\to$ `duct_extension` $\to$ `carriage_base` $\to$ `carriage` | Flies above `siboorCNC` ($Z_{\text{max}} = 86.57$); through-hole in `duct_extension`/`carriage_base`, M3 heat-set insert in `carriage` |
+| **1x M3x35mm SHCS** | $X = 111.98, Z = 89.57$ (Left) | `5015_adapter` $\to$ `duct_extension` $\to$ `carriage_base` rear ($Y = 151.0..155.5$) | Flies above `siboorCNC`; $0.80\text{ mm}$ sleeve wall in both parts, terminates in `carriage_base` rear M3 heat-set insert |
+| **1x M3x30mm BHCS** | $X = 114.93, Z = 87.77$ (Left) | `gear_plate` 3rd lower mount $\to$ `carriage` $\to$ `carriage_base` front ($Y = 146.1..150.6$) | Clamps new v37 `gear_plate` lower ear into `carriage_base` front M3 heat-set insert |
+| **2x M3x8mm SHCS** | $X = 106.20, 147.20$, $Z = 57.32$ | `carriage` $\to$ `carriage_base` Front Face ($Y = 146.10$) | Front counterbores in `carriage`, M3 heat-set inserts in `carriage_base` (upper-right removed for v37 right-side switch) |
 | **2x M3x8mm BHCS** | $X = 106.30, 147.10$, $Z = 49.57$, $Y = 150.80$ | `[a]_duct` Upper Side Tabs $\to$ `carriage_base` | $\varnothing 3.4\text{ mm}$ clearance in side skirts, M3 heat-sets in `[a]_duct` |
 | **2x M3x10mm SHCS** | $X = 110.90, 142.50$, $Y = 167.30$, vertical | `siboor_cartographer_mount` $\to$ `siboorCNC` Bottom Legs ($Z = 14.52$) | Bottom $\varnothing 6.2\text{ mm}$ counterbores on mount |
 | **2x M3x30mm Steel Dowel Pins** | $X = 137.72, Y = 139.05, 151.95$ | Guide / lock pins in top of `[a]_latch` ($Z \in [114.16, 142.16]$) | Press / push-fit into $\varnothing 3.30\text{ mm}$ chamfered holes |

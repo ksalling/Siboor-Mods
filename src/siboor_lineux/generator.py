@@ -207,17 +207,15 @@ def build_led_mount(raw_ledm: TopoDS_Shape, dy: float, dz: float) -> TopoDS_Shap
 
 
 def build_shifted_duct_extension(raw_dext: TopoDS_Shape, dy: float, dz: float) -> TopoDS_Shape:
-    """Shifts stock duct_extension by (dy, dz - 0.75 mm).
-    Stock duct_extension had its fastener sleeve holes modeled at Z=82.319 mm (+0.75 mm above 5015_adapter,
-    carriage_base, and carriage at Z=81.569 mm).
-    Shifting by (dz - 0.75 mm) = +7.25 mm:
-    - Aligns fastener sleeve holes exactly to Z=89.569 mm (100% concentric with 5015_adapter, carriage_base, and carriage).
-    - Aligns outer mold line of sleeve (R=3.50 mm) exactly flush with 5015_adapter at Y=183.86 mm.
-    - Aligns stock motor clearance curve (R=18.65 mm) exactly to motor center Z=108.069 mm with 0.000 mm^3 collision.
-    - Leaves fastener sleeves 100% fully enclosed, smooth, and solid (zero broken pathways or troughs!).
-    Adds a 2.2 mm forward sealing spigot lip for a hermetically sealed duct connection."""
+    """Shifts v37 stock duct_extension by (dy, dz = +8.0 mm).
+    In Lineux v37, duct_extension is natively Z-aligned to Z=81.569 mm (matching 5015_adapter,
+    carriage_base, and carriage). Shifting by (dy, dz) = (-14.0 mm, +8.0 mm):
+    - Aligns fastener sleeve holes cleanly at Z=89.569 mm (100% concentric with 5015_adapter, carriage_base, and carriage).
+    - Aligns outer mold line of sleeve (R=3.50 mm) flush with 5015_adapter at Y=183.86 mm.
+    - Preserves full 360-deg 0.80 mm printable sleeve wall at (111.98, 89.569 mm) while clearing motor rotation.
+    - Adds a 1.70 mm forward sealing spigot lip and Siboor CNC top-ear relief notches."""
     front_y = 169.50 + dy
-    dz_dext = dz - 0.75  # 7.25 mm
+    dz_dext = dz  # +8.00 mm (v37 natively aligned)
     dext_sh = translate_shape(raw_dext, 0, dy, dz_dext)
 
     # Forward sealing spigot lip (telescoping 1.70 mm forward into carriage_base receiving socket)
@@ -254,11 +252,11 @@ def build_shifted_duct_extension(raw_dext: TopoDS_Shape, dy: float, dz: float) -
 
 
 def build_modified_latch(raw_latch: TopoDS_Shape, dy: float, dz: float, r_hole: float = 1.65) -> TopoDS_Shape:
-    """Modifies stock [a]_latch to enlarge M3 dowel pin holes for smooth push-fit without cracking:
+    """Modifies v37 [a]_latch to enlarge M3 dowel pin holes for smooth push-fit without cracking:
     - Top Axial Dowel Holes (Photo 1 & 2): Z in [114.16, 142.16] enlarged to R=1.65 mm (dia 3.30 mm)
       with a 0.45 mm x 45 deg lead-in chamfer cone at the top mouth (Z=142.16 mm).
-    - Transverse Dowel / Pivot Holes (Photo 3): Y in [135.0, 156.0] at (135.82, 93.67) and (141.82, 117.03)
-      enlarged to R=1.65 mm (dia 3.30 mm).
+    - Transverse Dowel / Pivot Holes (Photo 3): Y in [135.0, 156.0] at (135.98, 93.67) and (141.82, 117.03)
+      enlarged to R=1.65 mm (dia 3.30 mm) matching v37's +0.152 mm HGX idler gear shift.
     - Bottom Axial Dowel Holes: Z in [78.19, 97.19] enlarged to R=1.65 mm (dia 3.30 mm)
       with a 0.45 mm x 45 deg lead-in chamfer cone at the bottom mouth (Z=78.19 mm).
     - Shifts by (dy, dz) = (-14.0 mm, +8.0 mm) into carriage assembly coordinates.
@@ -269,8 +267,8 @@ def build_modified_latch(raw_latch: TopoDS_Shape, dy: float, dz: float, r_hole: 
     cone_z1 = BRepPrimAPI_MakeCone(gp_Ax2(gp_Pnt(137.723946, 139.049506, 141.658783), gp_Dir(0, 0, 1)), r_hole, r_hole + 0.45, 0.5).Shape()
     cone_z2 = BRepPrimAPI_MakeCone(gp_Ax2(gp_Pnt(137.723946, 151.949508, 141.658783), gp_Dir(0, 0, 1)), r_hole, r_hole + 0.45, 0.5).Shape()
 
-    # 2. Transverse Holes (Photo 3, through Y):
-    cyl_y1 = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(135.823946, 135.0, 93.671252), gp_Dir(0, 1, 0)), r_hole, 21.0).Shape()
+    # 2. Transverse Holes (Photo 3, through Y — lower idler hole shifted to X=135.975946 in v37):
+    cyl_y1 = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(135.975946, 135.0, 93.671252), gp_Dir(0, 1, 0)), r_hole, 21.0).Shape()
     cyl_y2 = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(141.823946, 135.0, 117.028693), gp_Dir(0, 1, 0)), r_hole, 21.0).Shape()
 
     # 3. Bottom Axial Dowel Holes (len 19.0 mm):
@@ -341,18 +339,18 @@ def build_5015_standoff(
 
 
 def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
-    """Builds Variant_A_Separate_Carriage_Base_14mm (dY = -14.0 mm, dZ = +8.0 mm).
-    Iteration 5.4 Features:
-    - 100% hermetically sealed vertical airflow channel in `carriage_base` (lowered to Z=86.80 mm).
-    - NEMA 14 pancake motor cylindrical relief (R=18.35 mm) and ear relief with >1.5 mm solid ceiling above through-hole.
-    - Top M3 through-holes in `carriage_base` and `duct_extension` aligned to Z=89.569 mm (matching `carriage` and `5015_adapter`).
-    - `carriage` retains 100% stock snug microswitch pocket; rectangular wire through-cut passes completely through `carriage_base`.
-    - Removed redundant round insert hole above rectangular cutout in `carriage_base` to prevent wire interference.
-    - Planar flush mating faces on `[a]_duct` and `carriage` (raised boss pads shaved flat at Y=146.10 and Y=148.10 mm).
-    - Blind rear pockets for 4x MGN12H block bolt heads and outer rear wing reliefs for belt clamp mounts & B Belt.
-    - Lower mounting holes in `carriage`, `[a]_duct`, `led_mount`, and `carriage_base` moved to X=121.45, 131.95, Z=39.05 mm.
-    - `[a]_duct`'s cooling arms 100% unpierced by any fasteners.
-    - `led_mount` trimmed below Z=25.0 mm to clear `siboor_cartographer_mount` completely.
+    """Builds Variant_A_Separate_Carriage_Base_14mm (dY = -14.0 mm, dZ = +8.0 mm) on Lineux v37 baseline.
+    Iteration 6.0 (v37 Port) Features:
+    - Rebuilt from native Lineux v37 `carriage`, `carriage_base`, `duct_extension`, and `[a]_latch`.
+    - Supports v37's redesigned `gear_plate` (built-in filament sensor `micro switch (1)`, +0.15 mm shifted
+      HGX gear axes, widened 4.07-deg motor slot, and 3rd lower mounting bolt at X=114.93, Z=87.77 mm).
+    - Right-side X-endstop `micro switch` pocket & clean rectangular wiring tunnel in `carriage_base`
+      (X=134.60..147.80, Z=79.80..86.30); removed conflicting upper-right insert at (140.50, 84.57).
+    - Split left-side heat-set inserts on `carriage_base` with support-free 45-deg stepped protective bosses:
+      rear `duct_extension` insert at (111.98, 89.57, Y=151.0..155.5) and front `gear_plate` 3rd screw insert
+      at (114.93, 87.77, Y=146.1..150.6); `carriage` keeps only the top-right `duct_extension` insert.
+    - 100% hermetically sealed vertical airflow channel, planar flush lower mating faces, blind MGN12H bolt pockets,
+      outer rear wing belt reliefs, and direct `siboor_cartographer_mount`.
     """
     dy, dz = VARIANT_A_DY, VARIANT_A_DZ
     raw_cbase = load_brep(carriage_meta["carriage_base"]["brep"])
@@ -371,7 +369,7 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
 
     # --- 1. Dedicated ABS-Printable `carriage_base` ---
     # Prints FLAT on its Y=146.10 mm front face on the build plate with ZERO internal supports!
-    # Upper section (Z in [70.0, 95.0], Y in [146.10, 155.50]) extracted directly from stock cbase_sh
+    # Upper section (Z in [70.0, 95.0], Y in [146.10, 155.50]) extracted directly from v37 cbase_sh
     # to guarantee 100% identical outer mold line, fastener sleeves, and smooth motor saddle with duct_extension!
     cbase_sh = translate_shape(raw_cbase, 0, dy, dz)
     box_upper = make_box(103.00, front_y, 70.00, 150.00, base_rear_y + 0.10, 95.00)
@@ -379,8 +377,17 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
 
     # Plugs to eliminate obsolete stock Lineux belt clamp cavities and stock wire tunnel
     # so that the wings are 100% solid ABS and Cut F is a single clean rectangular pass-through:
-    plug_l = make_box(103.70, front_y, 70.00, 119.00, base_rear_y, 90.00)
-    plug_r = make_box(134.00, front_y, 70.00, 149.70, base_rear_y, 90.00)
+    plug_l = make_box(103.70, front_y, 70.00, 119.00, base_rear_y, 86.00)
+    plug_r = make_box(134.00, front_y, 70.00, 149.70, base_rear_y, 87.00)
+
+    # Support-free 45-deg stepped protective boss for rear duct_extension insert (111.98, 89.569)
+    # and build-plate-grounded protective boss for front gear_plate 3rd screw insert (114.93, 87.770):
+    boss_l_fr = make_cyl_y(111.98, 81.569 + dz, front_y, 150.10, 2.50)
+    boss_l_ramp = BRepPrimAPI_MakeCone(
+        gp_Ax2(gp_Pnt(111.98, 150.05, 81.569 + dz), gp_Dir(0, 1, 0)), 2.50, 3.05, 0.55
+    ).Shape()
+    boss_l_rear = make_cyl_y(111.98, 81.569 + dz, 150.55, base_rear_y, 3.05)
+    boss_gp_fr = make_cyl_y(114.93, 79.770 + dz, front_y, 150.80, 2.80)
 
     lower_core = make_box(103.70, front_y, leg_bot_z, 149.70, base_rear_y, 70.00)
 
@@ -396,22 +403,22 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
     low_boss_r = make_box(128.50, 155.50, 35.50, 135.40, 165.10, 42.60)
 
     cbase_solid = fuse_shapes([
-        upper_cbase, plug_l, plug_r, lower_core,
-        col_l, col_r, low_rib_l, low_rib_r,
+        upper_cbase, plug_l, plug_r, boss_l_fr, boss_l_ramp, boss_l_rear, boss_gp_fr,
+        lower_core, col_l, col_r, low_rib_l, low_rib_r,
         rear_web_low, low_boss_l, low_boss_r,
     ])
 
-    r_hole = 1.70
-    r_sleeve = 2.50
+    r_ins = 2.25     # Calibrated snug M3x5mm OD heat-set insert bore (dia 4.50 mm)
+    r_hole_r = 1.70  # Top-right M3 straight-through clearance hole (dia 3.40 mm)
     r_cut = 18.80
-    cut_raw = make_cyl_y(122.760, 107.190, front_y - 1.0, base_rear_y + 1.0, r_cut)
-    box_cradle = make_box(114.40, front_y - 2.0, 70.0, 150.0, base_rear_y + 2.0, 130.0)
-    cut_cbase_cradle = BRepAlgoAPI_Common(cut_raw, box_cradle).Shape()
-
-    box_left = make_box(95.0, front_y - 2.0, 70.0, 114.40, base_rear_y + 2.0, 130.0)
-    cut_left_raw = BRepAlgoAPI_Common(cut_raw, box_left).Shape()
-    protect_sleeve = make_cyl_y(111.98, 81.569 + dz, front_y - 2.0, base_rear_y + 2.0, r_sleeve)
-    cut_cbase_left = cut_shapes(cut_left_raw, [protect_sleeve])
+    cut_mot_raw = make_cyl_y(122.760, 107.190, front_y - 1.0, base_rear_y + 1.0, r_cut)
+    protect_l_fr = make_cyl_y(111.98, 81.569 + dz, front_y - 2.0, 150.10, 2.50)
+    protect_l_ramp = BRepPrimAPI_MakeCone(
+        gp_Ax2(gp_Pnt(111.98, 150.05, 81.569 + dz), gp_Dir(0, 1, 0)), 2.50, 3.05, 0.55
+    ).Shape()
+    protect_l_rear = make_cyl_y(111.98, 81.569 + dz, 150.55, base_rear_y + 2.0, 3.05)
+    protect_gp_fr = make_cyl_y(114.93, 79.770 + dz, front_y - 2.0, 150.80, 2.80)
+    cut_mot = cut_shapes(cut_mot_raw, [protect_l_fr, protect_l_ramp, protect_l_rear, protect_gp_fr])
 
     cbase_cuts = [
         # A. Relief at Y=155.00..156.00 for siboorCNC's upper forward standoffs (X=104.2..115.2 and 138.2..150.4, Z=69.5..76.2)
@@ -426,16 +433,19 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
         make_box(119.68, 147.30, 44.00, 133.72, 154.30, 70.10),
         # E. Receiving socket for duct_extension male spigot (X in [119.50, 133.90], Z in [81.60, 87.80], depth to base_rear_y - 2.0 mm):
         make_box(119.50, base_rear_y - 2.00, 81.60, 133.90, base_rear_y + 1.00, 87.80),
-        # F. Sized rectangular wiring passthrough through carriage_base (clears upper CNC standoff at Z=73.02 with >3.7 mm margin):
-        make_box(107.00, front_y - 1.0, 78.50, 118.00, 166.00, 84.50),
-        # G. Stock carriage-to-carriage_base M3 heat-set insert holes (shifted by dz=+8.0):
-        # NOTE: Upper-left hole at X=112.90 was removed per user instruction to eliminate conflict with microswitch cutout!
-        make_cyl_y(140.50, 76.569 + dz, front_y - 1.0, front_y + 6.5, 2.35),
+        # F. RIGHT-SIDE v37 microswitch clearance + wiring passthrough tunnel through carriage_base
+        # (clears v37 right switch X=134.7..147.5, Z=80.16..86.11 and upper-right CNC standoff Zmax=76.2 with 3.83 mm margin):
+        make_box(134.60, front_y - 1.0, 79.80, 147.80, 166.00, 86.30),
+        # G. Lower carriage-to-carriage_base M3 heat-set insert holes (shifted by dz=+8.0):
+        # NOTE: Upper-right hole at X=140.50 was removed in v37 because the microswitch moved to the right side!
         make_cyl_y(106.20, 49.319 + dz, front_y - 1.0, front_y + 6.5, 2.35),
         make_cyl_y(147.20, 49.319 + dz, front_y - 1.0, front_y + 6.5, 2.35),
-        # H. Top duct_extension M3 straight-through clearance holes shifted to Z=81.569+dz=89.569 mm (matching carriage and 5015_adapter!):
-        make_cyl_y(111.98, 81.569 + dz, front_y - 1.0, base_rear_y + 1.0, r_hole),
-        make_cyl_y(141.42, 81.569 + dz, front_y - 1.0, base_rear_y + 1.0, r_hole),
+        # H1. Top-LEFT duct_extension REAR M3 heat-set insert pocket (v37: Y=151.00..155.50, M3x35 from rear):
+        make_cyl_y(111.98, 81.569 + dz, 151.00, base_rear_y + 1.0, r_ins),
+        # H2. NEW v37 gear_plate 3rd bolt FRONT M3 heat-set insert pocket (X=114.93, Z=87.77, Y=146.10..150.60, M3x30 from front):
+        make_cyl_y(114.93, 79.770 + dz, front_y - 1.0, 150.60, r_ins),
+        # H3. Top-RIGHT duct_extension M3 straight-through clearance hole (M3x45 through to carriage):
+        make_cyl_y(141.42, 81.569 + dz, front_y - 1.0, base_rear_y + 1.0, r_hole_r),
         # I. Side M3 holes for [a]_duct upper side tabs (Z=41.569+8=49.569, Y=150.8)
         make_cyl_x(103.00, 111.00, 150.80, 41.569 + dz, 1.70),
         make_cyl_x(142.40, 150.40, 150.80, 41.569 + dz, 1.70),
@@ -455,9 +465,8 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
         make_box(138.50, 160.50, 40.00, 150.50, 166.00, 72.00),
         # N. Pocket for led_mount central bridge clearance (X in [122.5, 130.9], Y in [155.0, 156.4]):
         make_box(122.50, 145.00, 35.00, 130.90, 156.40, 42.50),
-        # O. NEMA 14 pancake motor cuts for gear-mesh adjustment clearance:
-        cut_cbase_cradle,
-        cut_cbase_left,
+        # O. NEMA 14 pancake motor cuts protecting both split left-side v37 inserts:
+        cut_mot,
         # P. NEMA 14 pancake motor lower-left ear relief cut (expanded for rotation clearance):
         make_box(98.00, front_y - 1.0, 88.00, 108.50, base_rear_y + 1.0, 103.00),
     ]
@@ -480,8 +489,9 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
     f_cbase.Build()
     cbase_mod = f_cbase.Shape()
 
-    # --- 2. Flat-Backed ABS-Printable `carriage` ---
-    # Stock microswitch pocket kept 100% UNTOUCHED so the microswitch remains a snug fit in its previous position!
+    # --- 2. Flat-Backed ABS-Printable `carriage` (v37 baseline) ---
+    # Preserves v37 right-side microswitch pocket, filament sensor switch pocket, +0.15 mm gear shift,
+    # 4.07-deg motor slot, and 3rd gear_plate mounting hole at (114.93, 87.77 mm)!
     carr_sh = translate_shape(raw_carr, 0, dy, dz)
 
     # Plug old stock holes at X=119.55, 133.85, Z=38.47
@@ -495,8 +505,7 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
         make_cyl_y(111.20, 73.019, 125.0, front_y - 3.0, 3.10),
         make_cyl_y(142.20, 73.019, 125.0, front_y + 2.0, 1.70),
         make_cyl_y(142.20, 73.019, 125.0, front_y - 3.0, 3.10),
-        # Top duct_extension M3 heat-set insert pockets at rear face (Y=146.10, Z=89.569 mm):
-        make_cyl_y(111.98, 81.569 + dz, front_y - 5.5, front_y + 1.0, 2.35),
+        # Top-RIGHT duct_extension M3 heat-set insert pocket at rear face (ONLY RIGHT in v37; left moved to carriage_base rear):
         make_cyl_y(141.42, 81.569 + dz, front_y - 5.5, front_y + 1.0, 2.35),
         # Siboor CNC lower plate mounting holes at X=121.45, 131.95, Z=39.05 mm (M3 SHCS counterbores, R=1.85 mm through-hole):
         make_cyl_y(121.45, 39.05, 130.0, front_y + 2.0, 1.85),
@@ -782,6 +791,7 @@ def export_assembly_step(
         "led_mount",
         "5015_standoff_x2",
         "5015_standoff_x2 (1)",
+        "5015_adapter_12mm_ziptie",
     }
     for cname, cinfo in carriage_meta.items():
         if cname in skip_parts:

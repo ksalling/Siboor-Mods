@@ -10,7 +10,9 @@ import os
 import time
 from OCP.Bnd import Bnd_Box
 from OCP.BRepBndLib import BRepBndLib
+from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
 from OCP.BRepTools import BRepTools
+from OCP.gp import gp_Trsf, gp_Vec
 from OCP.Quantity import Quantity_Color
 from OCP.STEPCAFControl import STEPCAFControl_Reader
 from OCP.TCollection import TCollection_ExtendedString
@@ -65,7 +67,7 @@ def get_shape_color(color_tool, shape):
     return None
 
 
-def cache_step(step_path: str, prefix: str, target_names: set[str] | None = None):
+def cache_step(step_path: str, prefix: str, target_names: set[str] | None = None, dy_offset: float = 0.0):
     t0 = time.time()
     doc = TDocStd_Document(TCollection_ExtendedString("XmlOcaf"))
     reader = STEPCAFControl_Reader()
@@ -101,6 +103,10 @@ def cache_step(step_path: str, prefix: str, target_names: set[str] | None = None
             raw_shape = shape_tool.GetShape_s(target)
             moved_shape = raw_shape.Moved(cur_loc)
             col = get_shape_color(color_tool, raw_shape) or get_shape_color(color_tool, moved_shape)
+            if abs(dy_offset) > 1e-6:
+                trsf = gp_Trsf()
+                trsf.SetTranslation(gp_Vec(0.0, dy_offset, 0.0))
+                moved_shape = BRepBuilderAPI_Transform(moved_shape, trsf, True).Shape()
             bbox = Bnd_Box()
             BRepBndLib.Add_s(moved_shape, bbox)
             b = [round(x, 3) for x in bbox.Get()] if not bbox.IsVoid() else []
@@ -157,13 +163,15 @@ if __name__ == "__main__":
             "gear_plate",
             "[a]_duct",
             "duct_extension",
-            "5015_adapter",
+            "5015_adapter_10mm_ziptie",
+            "5015_adapter_12mm_ziptie",
             "5015_standoff_x2",
             "5015_standoff_x2 (1)",
             "mgn 12h",
             "mgn 12h rails 250mm",
             "2020 Extrusion",
             "micro switch",
+            "micro switch (1)",
             "Nema 14 Stepper",
             "cartographer_mount",
             "klicky_mount",
@@ -173,10 +181,12 @@ if __name__ == "__main__":
             "diffuser",
             "pug_collar_front",
             "pug_collar_rear",
-            "screw_spacer",
+            "pug_front",
+            "pug_back",
             "B Belt",
             "A Belt",
         },
+        dy_offset=-0.400,
     )
     cache_step(
         "inputs/LineuxTool.step",
