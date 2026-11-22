@@ -22,16 +22,24 @@ Implements the flyover architecture (dZ = +8.0 mm) with full 4-standoff fastener
 """
 
 import json
+import math
 import os
 import shutil
 import time
 from OCP.BRep import BRep_Builder
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
-from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+from OCP.BRepBuilderAPI import (
+    BRepBuilderAPI_MakeEdge,
+    BRepBuilderAPI_MakeWire,
+    BRepBuilderAPI_Transform,
+)
+from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.BRepGProp import BRepGProp
 from OCP.BRepMesh import BRepMesh_IncrementalMesh
+from OCP.BRepOffsetAPI import BRepOffsetAPI_ThruSections
 from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCone, BRepPrimAPI_MakeCylinder
 from OCP.BRepTools import BRepTools
+from OCP.GC import GC_MakeArcOfCircle
 from OCP.GProp import GProp_GProps
 from OCP.IFSelect import IFSelect_RetDone
 from OCP.Interface import Interface_Static
@@ -43,7 +51,7 @@ from OCP.TDataStd import TDataStd_Name
 from OCP.TDocStd import TDocStd_Document
 from OCP.TopAbs import TopAbs_SOLID
 from OCP.TopExp import TopExp_Explorer
-from OCP.TopoDS import TopoDS_Compound, TopoDS_Shape
+from OCP.TopoDS import TopoDS_Compound, TopoDS_Shape, TopoDS_Wire
 from OCP.XCAFApp import XCAFApp_Application
 from OCP.XCAFDoc import XCAFDoc_ColorGen, XCAFDoc_ColorSurf, XCAFDoc_DocumentTool
 from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
@@ -287,6 +295,7 @@ def build_modified_latch(raw_latch: TopoDS_Shape, dy: float, dz: float, r_hole: 
     trsf.SetTranslation(gp_Vec(0, dy, dz))
     return BRepBuilderAPI_Transform(curr, trsf, True).Shape()
 
+
 def build_5015_standoff(
     raw_standoff: TopoDS_Shape,
     x_center: float,
@@ -336,6 +345,220 @@ def build_5015_standoff(
     trsf = gp_Trsf()
     trsf.SetTranslation(gp_Vec(0, dy, dz))
     return BRepBuilderAPI_Transform(curr, trsf, True).Shape()
+
+
+def make_rounded_rect_wire_plane(
+    origin: gp_Pnt,
+    u_dir: gp_Dir,
+    v_dir: gp_Dir,
+    half_u: float,
+    half_v: float,
+    r: float,
+) -> TopoDS_Wire:
+    """Builds a planar closed rounded-rectangle wire in local (origin, u_dir, v_dir) frame.
+
+    Uses an invariant 8-edge CCW topology (4 lines + 4 quarter-circle arcs) so
+    `BRepOffsetAPI_ThruSections` produces zero twist across all horizontal and tilted stations.
+    """
+    r_eff = min(r, half_u - 1e-3, half_v - 1e-3)
+    au = half_u - r_eff
+    av = half_v - r_eff
+    ux, uy, uz = u_dir.X(), u_dir.Y(), u_dir.Z()
+    vx, vy, vz = v_dir.X(), v_dir.Y(), v_dir.Z()
+    ox, oy, oz = origin.X(), origin.Y(), origin.Z()
+
+    def pt(u: float, v: float) -> gp_Pnt:
+        return gp_Pnt(ox + u * ux + v * vx, oy + u * uy + v * vy, oz + u * uz + v * vz)
+
+    s2 = math.sqrt(0.5) * r_eff
+    p0 = pt(-au, -half_v)
+    p1 = pt(+au, -half_v)
+    m1 = pt(+au + s2, -av - s2)
+    p2 = pt(+half_u, -av)
+    p3 = pt(+half_u, +av)
+    m2 = pt(+au + s2, +av + s2)
+    p4 = pt(+au, +half_v)
+    p5 = pt(-au, +half_v)
+    m3 = pt(-au - s2, +av + s2)
+    p6 = pt(-half_u, +av)
+    p7 = pt(-half_u, -av)
+    m4 = pt(-au - s2, -av - s2)
+
+    edges = [
+        BRepBuilderAPI_MakeEdge(p0, p1).Edge(),
+        BRepBuilderAPI_MakeEdge(GC_MakeArcOfCircle(p1, m1, p2).Value()).Edge(),
+        BRepBuilderAPI_MakeEdge(p2, p3).Edge(),
+        BRepBuilderAPI_MakeEdge(GC_MakeArcOfCircle(p3, m2, p4).Value()).Edge(),
+        BRepBuilderAPI_MakeEdge(p4, p5).Edge(),
+        BRepBuilderAPI_MakeEdge(GC_MakeArcOfCircle(p5, m3, p6).Value()).Edge(),
+        BRepBuilderAPI_MakeEdge(p6, p7).Edge(),
+        BRepBuilderAPI_MakeEdge(GC_MakeArcOfCircle(p7, m4, p0).Value()).Edge(),
+    ]
+    mw = BRepBuilderAPI_MakeWire()
+    for e in edges:
+        mw.Add(e)
+    return mw.Wire()
+
+
+def make_rounded_rect_wire_z(
+    x1: float, x2: float, y1: float, y2: float, z: float, r: float
+) -> TopoDS_Wire:
+    """Horizontal Z-plane rounded-rectangle wire aligned with +X (u) and +Y (v)."""
+    return make_rounded_rect_wire_plane(
+        gp_Pnt(0.5 * (x1 + x2), 0.5 * (y1 + y2), z),
+        gp_Dir(1, 0, 0),
+        gp_Dir(0, 1, 0),
+        0.5 * (x2 - x1),
+        0.5 * (y2 - y1),
+        r,
+    )
+
+
+def _loft_arm_side(
+    is_right: bool,
+    outer_z_stations: list[tuple[float, float, float, float, float, float]],
+    inner_z_stations: list[tuple[float, float, float, float, float, float]],
+    x_mid: float = 126.70,
+) -> tuple[TopoDS_Shape, TopoDS_Shape]:
+    """Lofts the outer arm solid and inner airflow channel for the left or right extended arm."""
+
+    def xp(x1: float, x2: float) -> tuple[float, float]:
+        if not is_right:
+            return x1, x2
+        return (2.0 * x_mid - x2, 2.0 * x_mid - x1)
+
+    def tilt_dirs(deg_from_vert: float) -> tuple[gp_Dir, gp_Dir]:
+        a = math.radians(deg_from_vert)
+        sa, ca = math.sin(a), math.cos(a)
+        if not is_right:
+            return gp_Dir(sa, 0.0, ca), gp_Dir(ca, 0.0, -sa)
+        # Keep -u as nozzle-side roof and u x v = -n_out (upstream) symmetrically on right arm
+        return gp_Dir(sa, 0.0, -ca), gp_Dir(-ca, 0.0, -sa)
+
+    v_dir = gp_Dir(0.0, 1.0, 0.0)
+
+    outer_loft = BRepOffsetAPI_ThruSections(True, True, 1e-4)
+    outer_loft.CheckCompatibility(True)
+    for x1, x2, y1, y2, z, r in outer_z_stations:
+        sx1, sx2 = xp(x1, x2)
+        outer_loft.AddWire(make_rounded_rect_wire_z(sx1, sx2, y1, y2, z, r))
+
+    inner_loft = BRepOffsetAPI_ThruSections(True, True, 1e-4)
+    inner_loft.CheckCompatibility(True)
+    for x1, x2, y1, y2, z, r in inner_z_stations:
+        sx1, sx2 = xp(x1, x2)
+        inner_loft.AddWire(make_rounded_rect_wire_z(sx1, sx2, y1, y2, z, r))
+
+    # Intermediate 52-deg elbow turning station (keeps true 3D walls >= 1.20 mm, zero lip hook)
+    u_mid, _ = tilt_dirs(52.0)
+    omx = 111.55 if not is_right else 2.0 * x_mid - 111.55
+    p_mid = gp_Pnt(omx, 128.75, 10.25)
+    outer_loft.AddWire(make_rounded_rect_wire_plane(p_mid, u_mid, v_dir, 3.00, 4.95, 1.15))
+    inner_loft.AddWire(make_rounded_rect_wire_plane(p_mid, u_mid, v_dir, 1.50, 3.25, 0.55))
+
+    # Final 22.5-deg nozzle exit station centered cleanly on nozzle axis (X=126.70, Y=127.80 mm)
+    u_ex, n_ex = tilt_dirs(22.5)
+    oex = 112.90 if not is_right else 2.0 * x_mid - 112.90
+    oz_ex = 9.05
+    p_ex = gp_Pnt(oex, 127.80, oz_ex)
+    p_ex_ext = gp_Pnt(
+        oex + 3.0 * n_ex.X(),
+        127.80 + 3.0 * n_ex.Y(),
+        oz_ex + 3.0 * n_ex.Z(),
+    )
+    outer_loft.AddWire(make_rounded_rect_wire_plane(p_ex, u_ex, v_dir, 2.75, 4.80, 1.40))
+    inner_loft.AddWire(make_rounded_rect_wire_plane(p_ex, u_ex, v_dir, 1.45, 3.50, 0.55))
+    inner_loft.AddWire(make_rounded_rect_wire_plane(p_ex_ext, u_ex, v_dir, 1.45, 3.50, 0.55))
+
+    outer_loft.Build()
+    inner_loft.Build()
+    return outer_loft.Shape(), inner_loft.Shape()
+
+
+def build_extended_duct_variant_a(raw_aduct: TopoDS_Shape, dy: float, dz: float) -> TopoDS_Shape:
+    """Rebuilds `[a]_duct` for Variant A with nozzle-aligned extended cooling arms.
+
+    - Upper manifold (flat Z=52.82 mm top face, female spigot throat, side M3 tabs, and lower
+      mounting tab with relocated holes at X=121.45/131.95, Z=39.05 mm) is 100% preserved
+      above Z=35.00 mm so all upstream parts (`carriage_base`, `carriage`, `led_mount`) stay untouched.
+    - Lower arms sweep forward at <= 44.5 deg slope to center both nozzle outlets on the toolhead nozzle
+      axis (X=126.70, Y=127.80 mm; jet centerline intersects Z=3.49 mm below 4.86 mm nozzle tip),
+      extending ~5.55 mm further forward than stock `[a]_duct`.
+    - Maintains 100% support-free upside-down ABS printability, >= 1.20 mm true 3D wall thickness,
+      and >= 3.0 mm clearance to the Rapido silicone sock / heater block.
+    """
+    aduct_sh = translate_shape(raw_aduct, 0, dy, dz)
+    plug_al = make_cyl_y(119.55, 30.469 + dz, 146.10, 148.10, 1.75)
+    plug_ar = make_cyl_y(133.85, 30.469 + dz, 146.10, 148.10, 1.75)
+    aduct_plugged = fuse_shapes([aduct_sh, plug_al, plug_ar])
+
+    cut_al = make_cyl_y(121.45, 39.05, 145.0, 149.0, 1.85)
+    cut_ar = make_cyl_y(131.95, 39.05, 145.0, 149.0, 1.85)
+    aduct_tabs = cut_shapes(aduct_plugged, [cut_al, cut_ar])
+
+    # Remove stock cooling arms below Z=35.00 mm while keeping center mounting tab (Zmin=35.62 mm)
+    cut_old_arms = make_box(95.0, 100.0, -20.0, 160.0, 170.0, 35.00)
+    aduct_upper = cut_shapes(aduct_tabs, [cut_old_arms])
+
+    def y1_fn(z: float) -> float:
+        if z >= 35.0:
+            return 145.92
+        t = 35.0 - z
+        s = 0.960  # 43.83 deg front overhang slope
+        return 145.92 - s * (t * t / 2.0) if t < 1.0 else 145.92 - s * (t - 0.5)
+
+    def y2_fn(z: float) -> float:
+        if z >= 35.0:
+            return 154.48
+        t = 35.0 - z
+        s = 0.900  # 41.99 deg rear trajectory
+        return 154.48 - s * (t * t / 2.0) if t < 1.0 else 154.48 - s * (t - 0.5)
+
+    z_pts = [34.0, 32.0, 29.0, 26.0, 23.0, 20.0, 16.5]
+    outer_hw = {
+        34.0: (103.90, 115.85),
+        32.0: (103.85, 115.25),
+        29.0: (103.80, 114.55),
+        26.0: (103.80, 113.95),
+        23.0: (103.85, 113.50),
+        20.0: (103.95, 113.30),
+        16.5: (104.85, 113.55),
+    }
+    inner_hw = {
+        34.0: (105.18, 114.48),
+        32.0: (105.15, 113.95),
+        29.0: (105.10, 113.25),
+        26.0: (105.10, 112.65),
+        23.0: (105.15, 112.20),
+        20.0: (105.30, 111.95),
+        16.5: (106.45, 112.10),
+    }
+
+    # Inset top station at Z=35.80 tapering smoothly across Z=35.00 to Z=34.80 to eliminate coplanar seam slivers
+    outer_z_stations = [
+        (104.25, 115.87, 146.22, 154.23, 35.80, 1.50),
+        (103.98, 116.08, 145.86, 154.42, 34.80, 1.75),
+    ]
+    for z in z_pts:
+        ox1, ox2 = outer_hw[z]
+        r_out = 1.75 if z >= 34.0 else (1.50 if z >= 29.0 else (1.15 if z >= 23.0 else (0.90 if z >= 20.0 else 0.45)))
+        outer_z_stations.append((ox1, ox2, y1_fn(z), y2_fn(z), z, r_out))
+
+    # Inner bore penetrates 1.20 mm into upper stock duct to open cleanly with zero internal membrane
+    inner_z_stations = [
+        (105.23, 114.84, 147.15, 153.25, 36.20, 0.50),
+        (105.23, 114.84, 147.15, 153.25, 35.00, 0.50),
+    ]
+    for z in z_pts:
+        ix1, ix2 = inner_hw[z]
+        w_fr, w_rr = (1.68, 1.65) if z == 34.0 else (1.88, 1.80)
+        inner_z_stations.append((ix1, ix2, y1_fn(z) + w_fr, y2_fn(z) - w_rr, z, 0.55))
+
+    outer_l, inner_l = _loft_arm_side(False, outer_z_stations, inner_z_stations)
+    outer_r, inner_r = _loft_arm_side(True, outer_z_stations, inner_z_stations)
+
+    aduct_fused = fuse_shapes([aduct_upper, outer_l, outer_r])
+    return cut_shapes(aduct_fused, [inner_l, inner_r])
 
 
 def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
@@ -520,21 +743,9 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
     ]
     carr_mod = cut_shapes(carr_plugged, carr_cuts)
 
-    # --- 3. 100% Flat-Top ABS-Printable `[a]_duct` (Unpierced Airflow Arms!) ---
+    # --- 3. 100% Flat-Top ABS-Printable `[a]_duct` (Nozzle-Aligned & Unpierced Arms!) ---
     # Top face stays 100% flat at Z = 52.82 mm for upside-down support-free ABS printing!
-    aduct_sh = translate_shape(raw_aduct, 0, dy, dz)
-
-    # Plug old stock holes strictly within mounting tab Y=[146.10, 148.10] (eliminates raised bosses!):
-    plug_al = make_cyl_y(119.55, 30.469 + dz, 146.10, 148.10, 1.75)
-    plug_ar = make_cyl_y(133.85, 30.469 + dz, 146.10, 148.10, 1.75)
-    aduct_plugged = fuse_shapes([aduct_sh, plug_al, plug_ar])
-
-    # Lower mounting holes in tab at X=121.45, 131.95, Z=39.05 mm (expanded to R=1.85 mm / dia 3.7 mm for print shrinkage):
-    # ZERO holes/cuts on cooling arms! Airflow channels are 100% continuous, hollow, and unpierced.
-    cut_al = make_cyl_y(121.45, 39.05, 145.0, 149.0, 1.85)
-    cut_ar = make_cyl_y(131.95, 39.05, 145.0, 149.0, 1.85)
-
-    aduct_mod = cut_shapes(aduct_plugged, [cut_al, cut_ar])
+    aduct_mod = build_extended_duct_variant_a(raw_aduct, dy, dz)
 
     # --- 4. Shifted `duct_extension` (stock length, matching stock 37.76 mm standoffs) ---
     dext_mod = build_shifted_duct_extension(raw_dext, dy, dz)

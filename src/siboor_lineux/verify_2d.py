@@ -10,6 +10,7 @@ Slices all generated BREP solids and assembly components using 2D planes ONLY
 """
 
 import json
+import math
 import os
 from PIL import Image, ImageDraw
 from src.siboor_lineux.analyze_2d import (
@@ -25,6 +26,27 @@ from src.siboor_lineux.generator import (
     VARIANT_B_DY,
     VARIANT_B_DZ,
 )
+
+
+def _draw_dashed_polyline(draw, pts, fill, width=1, dash=6.0, gap=5.0):
+    """Draws dashed line segments along a 2D polyline using PIL."""
+    for i in range(len(pts) - 1):
+        x0, y0 = pts[i]
+        x1, y1 = pts[i + 1]
+        dx, dy = x1 - x0, y1 - y0
+        seg_len = math.hypot(dx, dy)
+        if seg_len < 1e-3:
+            continue
+        ux, uy = dx / seg_len, dy / seg_len
+        pos = 0.0
+        while pos < seg_len:
+            end = min(seg_len, pos + dash)
+            draw.line(
+                [(int(x0 + ux * pos), int(y0 + uy * pos)), (int(x0 + ux * end), int(y0 + uy * end))],
+                fill=fill,
+                width=width,
+            )
+            pos += dash + gap
 
 
 def render_variant_comparison(out_dir: str):
@@ -79,7 +101,7 @@ def render_variant_comparison(out_dir: str):
 
     panels = [
         (
-            "Variant A: Centerline (X = 126.70 mm) — 100% Sealed Air Channel, Flyover & Cartographer Mount",
+            "Variant A: Centerline (X = 126.70 mm) - 100% Sealed Air Channel, Flyover & Cartographer Mount",
             126.70,
             40,
             [
@@ -99,7 +121,7 @@ def render_variant_comparison(out_dir: str):
             ],
         ),
         (
-            "Variant A: Lower Screw Axis (X = 121.45 mm) — Clamping carriage + [a]_duct + led_mount + cbase -> siboorCNC",
+            "Variant A: Lower Screw Axis (X = 121.45 mm) - Clamping carriage + [a]_duct + led_mount + cbase -> siboorCNC",
             121.45,
             950,
             [
@@ -192,7 +214,7 @@ def render_variant_comparison(out_dir: str):
                 sc = 4.6
                 return (int(x_off + (x - 90.0) * sc), int(y_base - (190.0 - y) * sc))
 
-            draw2.text((x_off + 10, y_base - 270), f"{col_title} — {rtitle}", fill=(240, 242, 250))
+            draw2.text((x_off + 10, y_base - 270), f"{col_title} - {rtitle}", fill=(240, 242, 250))
             for yg in range(120, 195, 10):
                 p1, p2 = to_px_xy(92, yg), to_px_xy(162, yg)
                 draw2.line([p1, p2], fill=(32, 36, 46), width=1)
@@ -207,6 +229,167 @@ def render_variant_comparison(out_dir: str):
     out_path2 = os.path.join(out_dir, "siboor_lineux_variants_ab_xy_slices_2d.png")
     img2.save(out_path2)
     print(f"Saved {out_path2}")
+
+    render_duct_nozzle_alignment_2d(out_dir)
+
+
+def render_duct_nozzle_alignment_2d(out_dir: str):
+    """Renders 3-panel 2D diagnostic plot verifying extended [a]_duct nozzle alignment & clearances."""
+    with open(f"{CACHE_DIR}/siboor_meta.json", "r", encoding="utf-8") as f:
+        siboor_meta = json.load(f)
+    with open(f"{CACHE_DIR}/carriage_meta.json", "r", encoding="utf-8") as f:
+        carriage_meta = json.load(f)
+    with open(f"{CACHE_DIR}/tool_meta.json", "r", encoding="utf-8") as f:
+        tool_meta = json.load(f)
+
+    dy, dz = VARIANT_A_DY, VARIANT_A_DZ
+    va_aduct = load_brep(f"{CACHE_DIR}/generated/Variant_A_Separate_Carriage_Base_14mm_a_duct.brep")
+    stock_aduct = translate_shape(load_brep(carriage_meta["[a]_duct"]["brep"]), 0, dy, dz)
+    siboor_body = translate_shape(load_brep(siboor_meta["Component414"]["brep"]), *SIBOOR_TO_LINEUX_VEC)
+    shroud = translate_shape(load_brep(tool_meta["[a]_rapidohf_shroud_mount"]["brep"]), 0, dy, dz)
+    rapido_path = f"{CACHE_DIR}/tool_rapido_hotend_hf.brep"
+    rapido = translate_shape(load_brep(rapido_path), 0, dy, dz) if os.path.exists(rapido_path) else None
+
+    W, H = 1920, 980
+    img = Image.new("RGB", (W, H), (16, 18, 24))
+    draw = ImageDraw.Draw(img)
+
+    # --- Panel 1: YZ Side View (Y in [112..172], Z in [-2..60]) ---
+    def to_px_yz(y, z):
+        sc = 9.5
+        return (int(55 + (y - 112.0) * sc), int(H - 95 - (z + 2.0) * sc))
+
+    draw.text((45, 14), "1. YZ Side View (Arm X=111.55/112.9 vs Rapido X=126.7)", fill=(240, 242, 250))
+    for yg in range(115, 175, 5):
+        p1, p2 = to_px_yz(yg, -2), to_px_yz(yg, 60)
+        draw.line([p1, p2], fill=(28, 32, 42), width=1)
+        if yg % 10 == 0:
+            draw.text((p1[0] - 12, H - 82), f"Y={yg}", fill=(120, 130, 150))
+    for zg in range(0, 62, 10):
+        p1, p2 = to_px_yz(112, zg), to_px_yz(170, zg)
+        draw.line([p1, p2], fill=(28, 32, 42), width=1)
+        draw.text((15, p1[1] - 6), f"Z={zg}", fill=(120, 130, 150))
+
+    # Nozzle centerline Y=127.80 & tip Z=4.86
+    _draw_dashed_polyline(draw, [to_px_yz(127.80, -2), to_px_yz(127.80, 60)], (0, 215, 235), width=2)
+    _draw_dashed_polyline(draw, [to_px_yz(114, 4.86), to_px_yz(142, 4.86)], (0, 215, 235), width=1)
+
+    for xv in [111.55, 112.9]:
+        for seg in section_wires_2d(stock_aduct, "X", xv):
+            pts = [to_px_yz(y, z) for y, z in seg]
+            if len(pts) >= 2:
+                _draw_dashed_polyline(draw, pts, (130, 135, 150), width=1, dash=5.0, gap=4.0)
+    for seg in section_wires_2d(siboor_body, "X", 110.45):
+        pts = [to_px_yz(y, z) for y, z in seg if z <= 58.0]
+        if len(pts) >= 2:
+            draw.line(pts, fill=(255, 70, 90), width=2)
+    for seg in section_wires_2d(shroud, "X", 126.70):
+        pts = [to_px_yz(y, z) for y, z in seg]
+        if len(pts) >= 2:
+            draw.line(pts, fill=(175, 120, 240), width=1)
+    if rapido is not None:
+        for seg in section_wires_2d(rapido, "X", 126.70):
+            pts = [to_px_yz(y, z) for y, z in seg]
+            if len(pts) >= 2:
+                draw.line(pts, fill=(255, 95, 75), width=2)
+    for xv, col, w in [(111.55, (215, 160, 25), 2), (112.9, (255, 205, 35), 3)]:
+        for seg in section_wires_2d(va_aduct, "X", xv):
+            pts = [to_px_yz(y, z) for y, z in seg]
+            if len(pts) >= 2:
+                draw.line(pts, fill=col, width=w)
+
+    # --- Panel 2: XZ Front View at Nozzle Y = 127.80 mm (X in [98..156], Z in [-2..60]) ---
+    def to_px_xz(x, z):
+        sc = 9.5
+        return (int(690 + (x - 98.0) * sc), int(H - 95 - (z + 2.0) * sc))
+
+    draw.text((685, 14), "2. XZ Front Section at Nozzle Plane (Y = 127.80 mm)", fill=(240, 242, 250))
+    for xg in range(100, 158, 5):
+        p1, p2 = to_px_xz(xg, -2), to_px_xz(xg, 60)
+        draw.line([p1, p2], fill=(28, 32, 42), width=1)
+        if xg % 10 == 0 or xg == 125:
+            draw.text((p1[0] - 14, H - 82), f"X={xg}", fill=(120, 130, 150))
+    for zg in range(0, 62, 10):
+        p1, p2 = to_px_xz(98, zg), to_px_xz(156, zg)
+        draw.line([p1, p2], fill=(28, 32, 42), width=1)
+        draw.text((650, p1[1] - 6), f"Z={zg}", fill=(120, 130, 150))
+
+    _draw_dashed_polyline(draw, [to_px_xz(126.70, -2), to_px_xz(126.70, 60)], (0, 215, 235), width=1)
+    for seg in section_wires_2d(shroud, "Y", 127.80):
+        pts = [to_px_xz(x, z) for x, z in seg]
+        if len(pts) >= 2:
+            draw.line(pts, fill=(175, 120, 240), width=1)
+    if rapido is not None:
+        for seg in section_wires_2d(rapido, "Y", 127.80):
+            pts = [to_px_xz(x, z) for x, z in seg]
+            if len(pts) >= 2:
+                draw.line(pts, fill=(255, 95, 75), width=2)
+    for seg in section_wires_2d(va_aduct, "Y", 127.80):
+        pts = [to_px_xz(x, z) for x, z in seg]
+        if len(pts) >= 2:
+            draw.line(pts, fill=(255, 205, 35), width=3)
+    # Draw airflow jet convergence rays from left (112.90, 9.05) & right (140.50, 9.05) -> (126.70, 3.33)
+    p_jl = to_px_xz(112.90, 9.05)
+    p_jr = to_px_xz(140.50, 9.05)
+    p_hit = to_px_xz(126.70, 3.33)
+    draw.line([p_jl, p_hit], fill=(0, 230, 245), width=2)
+    draw.line([p_jr, p_hit], fill=(0, 230, 245), width=2)
+    draw.ellipse([p_hit[0] - 4, p_hit[1] - 4, p_hit[0] + 4, p_hit[1] + 4], fill=(0, 230, 245))
+    draw.text((p_hit[0] - 88, p_hit[1] + 8), "Jet convergence Z=3.33mm (tip 4.86mm)", fill=(0, 230, 245))
+
+    # --- Panel 3: Horizontal XY Slices Stack (Z = 9.5, 14.0, 20.0, 28.0, 35.0 mm) ---
+    draw.text((1310, 14), "3. Horizontal XY Duct & Hotend Clearance Slices", fill=(240, 242, 250))
+    xy_levels = [
+        ("Z = 35.0 mm (Manifold Join)", 35.0, 188),
+        ("Z = 28.0 mm (Heatsink / Upper Sock)", 28.0, 358),
+        ("Z = 20.0 mm (Mid Silicone Sock)", 20.0, 528),
+        ("Z = 14.0 mm (Lower Sock Sweep)", 14.0, 698),
+        ("Z = 9.5 mm (Nozzle Exit Y=127.80)", 9.5, 868),
+    ]
+    for title_z, zv, y_base in xy_levels:
+        def to_px_xy3(x, y):
+            sc = 3.1
+            return (int(1375 + (x - 98.0) * sc), int(y_base - (158.0 - y) * sc))
+
+        draw.text((1325, y_base - 150), title_z, fill=(220, 225, 240))
+        _draw_dashed_polyline(draw, [to_px_xy3(100, 127.80), to_px_xy3(154, 127.80)], (0, 180, 200), width=1)
+        _draw_dashed_polyline(draw, [to_px_xy3(126.70, 118), to_px_xy3(126.70, 155)], (0, 180, 200), width=1)
+        for seg in section_wires_2d(stock_aduct, "Z", zv):
+            pts = [to_px_xy3(x, y) for x, y in seg]
+            if len(pts) >= 2:
+                _draw_dashed_polyline(draw, pts, (115, 120, 135), width=1, dash=4.0, gap=4.0)
+        if rapido is not None:
+            for seg in section_wires_2d(rapido, "Z", zv):
+                pts = [to_px_xy3(x, y) for x, y in seg]
+                if len(pts) >= 2:
+                    draw.line(pts, fill=(255, 95, 75), width=2)
+        for seg in section_wires_2d(shroud, "Z", zv):
+            pts = [to_px_xy3(x, y) for x, y in seg]
+            if len(pts) >= 2:
+                draw.line(pts, fill=(175, 120, 240), width=1)
+        for seg in section_wires_2d(va_aduct, "Z", zv):
+            pts = [to_px_xy3(x, y) for x, y in seg]
+            if len(pts) >= 2:
+                draw.line(pts, fill=(255, 205, 35), width=2)
+
+    # Legend bar at bottom
+    legend = [
+        ("New [a]_duct (Extended)", (255, 205, 35)),
+        ("Stock v37 [a]_duct (dashed)", (130, 135, 150)),
+        ("Rapido Hotend HF v1", (255, 95, 75)),
+        ("[a]_rapidohf_shroud_mount", (175, 120, 240)),
+        ("siboorCNC Lower Standoff", (255, 70, 90)),
+        ("Nozzle Axis & Jet (Y=127.80)", (0, 230, 245)),
+    ]
+    lx = 40
+    for lname, lcol in legend:
+        draw.rectangle([lx, H - 35, lx + 16, H - 19], fill=lcol)
+        draw.text((lx + 22, H - 35), lname, fill=(225, 230, 240))
+        lx += 215
+
+    out_path = os.path.join(out_dir, "siboor_lineux_duct_nozzle_alignment_2d.png")
+    img.save(out_path)
+    print(f"Saved {out_path}")
 
 
 if __name__ == "__main__":

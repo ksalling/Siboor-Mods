@@ -1,4 +1,4 @@
-# Siboor Lineux Mod — Siboor Voron Trident CNC Carriage Adaptation (Iteration 6.0: Full Port to Lineux Hotswap Voron v37)
+# Siboor Lineux Mod — Siboor Voron Trident CNC Carriage Adaptation (Iteration 6.1: Nozzle-Aligned Extended `[a]_duct` on Lineux v37)
 
 This repository contains the parametric CAD modifications (`STEP` and `STL`) to mount the **Lineux Hotswap Toolchanger Carriage** (`LineuxCarriage.step` & `LineuxTool.step`) directly onto the stock **Siboor Voron Trident CNC Carriage** (`siboorCNC.step` on an `MGN12H` linear rail block), replacing the stock Lineux `carriage_base` part.
 
@@ -133,6 +133,13 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
       - **Full `v37` Motor Adjustment Clearance:** Verified **$0.0000\text{ mm}^3$** collision against the NEMA 14 stepper across the entire widened `v37` $4.07^\circ$ adjustment slot ($-2.06^\circ$ to $+2.01^\circ$).
     - **Ported v37 `[a]_latch`:** Enlarged all 6 M3 steel dowel pin holes to $\varnothing 3.30\text{ mm}$ with $0.45\text{ mm} \times 45^\circ$ lead-in chamfers on the `v37` latch solid, updating the lower transverse idler pin hole to $X = 135.98\text{ mm}$ and preserving `v37`'s $+1.84\text{ mm}$ Y-shifted `latch_plate` interface.
 
+22. **Forward-Extended, Nozzle-Aligned `[a]_duct` (Iteration 6.1):**
+    - **Root Cause Identified (User Photo & Toolhead CAD Inspection):** In `LineuxTool.step` (Variant A frame `dY = -14.0 mm, dZ = +8.0 mm`), the Rapido HF and all other supported Lineux hotends share nozzle axis **`X = 126.70 mm, Y = 127.80 mm`** with nozzle tip at `Z = 4.86 mm`. Stock Lineux `[a]_duct` places its dual outlet centers (`8.00 x 3.00 mm`) at `Y = 133.47 mm` ($5.67\text{ mm}$ behind the nozzle axis; upper bend elbow $7–8\text{ mm}$ behind), blowing mostly behind the Rapido nozzle and silicone sock.
+    - **Nozzle-Centered Redesigned Cooling Arms (`-5.67 mm` Forward Extension):** Preserves 100% of the upper `[a]_duct` manifold above $Z = 35.00\text{ mm}$ (flat $Z = 52.82\text{ mm}$ build-plate face, female spigot throat, side M3 tabs, and lower clamping tab at $Z = 39.05\text{ mm}$), while sweeping both lower cooling arms smoothly forward into a $22.5^\circ$ downward-converging nozzle rim centered on **`Y = 127.80 mm`** (`(112.90, 127.80, 9.05)` and `(140.50, 127.80, 9.05)`). Cooling jets converge directly at **`X = 126.70, Y = 127.80, Z = 3.33 mm`** ($1.53\text{ mm}$ below the $4.86\text{ mm}$ nozzle tip), with the lowest duct tip at $Z = 6.51\text{ mm}$ ($+1.65\text{ mm}$ bed clearance above the nozzle tip).
+    - **ABS Support-Free Printability & Wall Verification:** Prints 100% upside-down on its flat $Z = 52.82\text{ mm}$ top face with zero internal or external supports. Maximum overhangs verified via 2D cross-sections at **`44.94°`** (front outer), **`44.27°`** (rear inner), and **`28.64°`** (lower scoop), with **`>= 1.207 mm`** true 3D wall thickness (`1.300 mm` exit rim thickness) and zero open STL boundary edges across the manifold join ($Z = 35.00\text{ mm}$) and extended arms.
+    - **Thermal & Multi-Hotend Clearances:** Verified **$0.0000\text{ mm}^3$ collision** across all 4 Lineux hotends: `Rapido Hotend HF v1` (**`3.270 mm`** minimum 2D gap to silicone sock), `V6 CHP` (`3.000 mm`), `TZ V6 3.0` (`6.985 mm`), `E3D Revo Voron` (`4.588 mm`), plus `[a]_rapidohf_shroud_mount` (`15.798 mm`) and `siboorCNC` / `siboor_cartographer_mount` (`0.0000 mm³`).
+    - **Drop-In Single-Part Reprint:** Zero changes were made to `carriage_base`, `carriage`, `duct_extension`, `led_mount`, `[a]_latch`, `5015_standoff_x2`, or `siboor_cartographer_mount`. Only **[`[a]_duct.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/%5Ba%5D_duct.stl)** needs to be reprinted.
+
 ---
 
 ## Fastener Bill of Materials (BOM) & Joint Mapping
@@ -174,6 +181,7 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
 Siboor Lineux Mod/
 ├── README.md
 ├── docs/
+│   ├── siboor_lineux_duct_nozzle_alignment_2d.png
 │   ├── siboor_lineux_variants_ab_centerline_2d.png
 │   ├── siboor_lineux_variants_ab_xy_slices_2d.png
 │   ├── siboor_lineux_2d_cross_section.png
