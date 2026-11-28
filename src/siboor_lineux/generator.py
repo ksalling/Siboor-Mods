@@ -30,6 +30,8 @@ from OCP.BRep import BRep_Builder
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut, BRepAlgoAPI_Fuse
 from OCP.BRepBuilderAPI import (
     BRepBuilderAPI_MakeEdge,
+    BRepBuilderAPI_MakeFace,
+    BRepBuilderAPI_MakePolygon,
     BRepBuilderAPI_MakeWire,
     BRepBuilderAPI_Transform,
 )
@@ -37,7 +39,12 @@ from OCP.BRepCheck import BRepCheck_Analyzer
 from OCP.BRepGProp import BRepGProp
 from OCP.BRepMesh import BRepMesh_IncrementalMesh
 from OCP.BRepOffsetAPI import BRepOffsetAPI_ThruSections
-from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCone, BRepPrimAPI_MakeCylinder
+from OCP.BRepPrimAPI import (
+    BRepPrimAPI_MakeBox,
+    BRepPrimAPI_MakeCone,
+    BRepPrimAPI_MakeCylinder,
+    BRepPrimAPI_MakePrism,
+)
 from OCP.BRepTools import BRepTools
 from OCP.GC import GC_MakeArcOfCircle
 from OCP.GProp import GProp_GProps
@@ -54,7 +61,7 @@ from OCP.TopExp import TopExp_Explorer
 from OCP.TopoDS import TopoDS_Compound, TopoDS_Shape, TopoDS_Wire
 from OCP.XCAFApp import XCAFApp_Application
 from OCP.XCAFDoc import XCAFDoc_ColorGen, XCAFDoc_ColorSurf, XCAFDoc_DocumentTool
-from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
+from OCP.gp import gp_Ax1, gp_Ax2, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
 
 CACHE_DIR = "cache/siboor_lineux"
 OUTPUT_ROOT = "Siboor Lineux Mod"
@@ -177,20 +184,44 @@ def build_siboor_cartographer_mount(dz: float = 8.0) -> TopoDS_Shape:
     return cut_shapes(body, [pcb_relief, hole_l, hole_r, cb_l, cb_r])
 
 
+def _tilted_trsf_led(theta_deg: float = -40.0) -> gp_Trsf:
+    """Returns rotation mapping local (x, u, v) pocket coordinates into shifted led_mount world coordinates."""
+    trsf = gp_Trsf()
+    trsf.SetRotation(gp_Ax1(gp_Pnt(0.0, 0.0, 0.0), gp_Dir(1.0, 0.0, 0.0)), math.radians(theta_deg))
+    return trsf
+
+
+def _make_prism_xv_u(pts_xv: list[tuple[float, float]], u1: float, u2: float) -> TopoDS_Shape:
+    """Extrudes a closed (x, v) polygon in local +u over [u1, u2] inside the tilted LED pocket frame."""
+    poly = BRepBuilderAPI_MakePolygon()
+    for x, v in pts_xv:
+        poly.Add(gp_Pnt(x, u1, v))
+    poly.Close()
+    face = BRepBuilderAPI_MakeFace(poly.Wire()).Face()
+    return BRepPrimAPI_MakePrism(face, gp_Vec(0.0, u2 - u1, 0.0)).Shape()
+
+
+def _make_prism_xy_z(pts_xy: list[tuple[float, float]], z1: float, z2: float) -> TopoDS_Shape:
+    """Extrudes a closed (x, y) polygon along +Z over [z1, z2]."""
+    poly = BRepBuilderAPI_MakePolygon()
+    for x, y in pts_xy:
+        poly.Add(gp_Pnt(x, y, z1))
+    poly.Close()
+    face = BRepBuilderAPI_MakeFace(poly.Wire()).Face()
+    return BRepPrimAPI_MakePrism(face, gp_Vec(0.0, 0.0, z2 - z1)).Shape()
+
+
 def build_led_mount(raw_ledm: TopoDS_Shape, dy: float, dz: float) -> TopoDS_Shape:
     """Modifies stock led_mount:
     - Shifts by (dy, dz) = (-14.0 mm, +8.0 mm).
-    - Plugs old mounting holes at X=119.55, 133.85, Z=38.47.
-      The hole in stock led_mount strictly spans Y in [148.10, 152.10] (shifted) with r=1.70 mm.
-      Plugging strictly within [148.05, 152.15] prevents any forward projection into [a]_duct!
-    - Adds full-depth cylindrical standoff bosses centered on the relocated mounting holes at
-      X=121.45, 131.95 mm, Z=39.05 mm (R=3.25 mm, spanning Y=148.10 to Y=155.50 mm).
-      This ensures led_mount sandwiches snugly and rigidly between [a]_duct (rear face at Y=148.10)
-      and carriage_base (mating boss face at Y=155.50) with zero air gap!
-    - Cuts new mounting holes at X=121.45, 131.95 mm, Z=39.05 mm (dia 3.4 mm clearance holes),
-      aligning 100% with carriage, [a]_duct, carriage_base, and SiboorCNC tapped holes.
-    - Trims lower legs below Z=25.0 mm to completely eliminate collision with
-      siboor_cartographer_mount and leave SiboorCNC's bottom M3 vertical holes exclusively for Cartographer.
+    - Plugs old mounting holes at X=119.55, 133.85, Z=38.47 strictly within [148.05, 152.15].
+    - Adds full-depth cylindrical standoff bosses at X=121.45, 131.95 mm, Z=39.05 mm (Y=148.10..155.50 mm)
+      and cuts concentric M3 clearance holes (dia 3.4 mm).
+    - Preserves full stock angled bottom cup (Z_min=22.28 mm, >10 mm clear of siboor_cartographer_mount)
+      so the lower NeoPixel PCB seat lip is intact.
+    - Adds dual cantilevered side flex-snap clips (3.40 mm wide fingers with 45-deg ramped inward barbs
+      locking a 10 mm round ~1.6 mm thick StealthBurner NeoPixel PCB at 9.10 mm clear snap width)
+      plus a 4.60 mm rear-top wire exit notch in the cup rim.
     """
     ledm_sh = translate_shape(raw_ledm, 0, dy, dz)
 
@@ -204,14 +235,38 @@ def build_led_mount(raw_ledm: TopoDS_Shape, dy: float, dz: float) -> TopoDS_Shap
     standoff_r = make_cyl_y(131.95, 39.05, 148.10, 155.50, 3.25)
     ledm_bossed = fuse_shapes([ledm_plugged, standoff_l, standoff_r])
 
-    # Cut new holes at (121.45, 39.05) and (131.95, 39.05)
+    # Build dual inward snap-retention barbs on the angled side walls (local u in [98.18, 101.58])
+    tr_to_world = _tilted_trsf_led(-40.0)
+    barb_l_loc = _make_prism_xv_u(
+        [(121.10, 120.33), (122.15, 120.33), (122.15, 120.93), (121.50, 121.73), (121.10, 121.73)],
+        98.18,
+        101.58,
+    )
+    barb_r_loc = _make_prism_xv_u(
+        [(132.30, 120.33), (131.25, 120.33), (131.25, 120.93), (131.90, 121.73), (132.30, 121.73)],
+        98.18,
+        101.58,
+    )
+    barb_l = BRepBuilderAPI_Transform(barb_l_loc, tr_to_world, True).Shape()
+    barb_r = BRepBuilderAPI_Transform(barb_r_loc, tr_to_world, True).Shape()
+    ledm_with_barbs = fuse_shapes([ledm_bossed, barb_l, barb_r])
+
+    # Relocated M3 mounting clearance holes at (121.45, 39.05) and (131.95, 39.05)
     cut_hl = make_cyl_y(121.45, 39.05, 145.0, 156.0, 1.70)
     cut_hr = make_cyl_y(131.95, 39.05, 145.0, 156.0, 1.70)
 
-    # Trim lower legs below Z=25.0 mm
-    cut_lower = make_box(100.0, 140.0, 10.0, 160.0, 175.0, 25.0)
+    # 4 flex-relief slits (0.85 mm wide in u, v=119.10..125.50) creating cantilevered spring fingers
+    slit_boxes_loc = [
+        make_box(119.50, 97.33, 119.10, 122.30, 98.18, 125.50),
+        make_box(119.50, 101.58, 119.10, 122.30, 102.43, 125.50),
+        make_box(131.10, 97.33, 119.10, 133.90, 98.18, 125.50),
+        make_box(131.10, 101.58, 119.10, 133.90, 102.43, 125.50),
+        # Rear-top wire-exit relief notch (4.60 mm wide centered on X=126.70 mm)
+        make_box(124.40, 93.00, 120.40, 129.00, 95.30, 125.50),
+    ]
+    slits_world = [BRepBuilderAPI_Transform(b, tr_to_world, True).Shape() for b in slit_boxes_loc]
 
-    return cut_shapes(ledm_bossed, [cut_hl, cut_hr, cut_lower])
+    return cut_shapes(ledm_with_barbs, [cut_hl, cut_hr, *slits_world])
 
 
 def build_shifted_duct_extension(raw_dext: TopoDS_Shape, dy: float, dz: float) -> TopoDS_Shape:
@@ -561,6 +616,80 @@ def build_extended_duct_variant_a(raw_aduct: TopoDS_Shape, dy: float, dz: float)
     return cut_shapes(aduct_fused, [inner_l, inner_r])
 
 
+def extend_carriage_front_bosses(
+    carr_base: TopoDS_Shape,
+    ext_lower: float = 1.0,
+    ext_upper: float = 1.0,
+) -> TopoDS_Shape:
+    """Extends carriage front mating bosses forward (-Y) and advances their 8x5 mm magnet pockets.
+
+    - Lower oval boss: extends Y=139.100 -> 139.100 - ext_lower (138.100 mm) and advances both
+      rear-loaded 8x5 mm magnet pockets forward by ext_lower so the front skin stays 0.400 mm thick.
+      Re-cuts the top kinematic cap-nut relief at (126.700, 89.260, R=3.500).
+    - Upper circular boss: extends Y=136.600 -> 136.600 - ext_upper (135.600 mm) with matching
+      0.40 mm x 45-deg front chamfer and advances its 5.10 mm deep front magnet pocket forward by ext_upper.
+      Re-cuts adjacent fastener/gear-plate crescent reliefs at (134.574, 116.534) and (122.371, 108.069).
+    """
+    y_lo_front = 139.100 - ext_lower
+    lo_cyl_b = make_cyl_y(126.700, 70.685, y_lo_front, 139.600, 5.650)
+    lo_cyl_t = make_cyl_y(126.700, 80.235, y_lo_front, 139.600, 5.650)
+    lo_mid = make_box(121.050, y_lo_front, 70.685, 132.350, 139.600, 80.235)
+
+    y_hi_front = 136.600 - ext_upper
+    hi_body = make_cyl_y(126.700, 115.160, y_hi_front + 0.40, 141.750, 5.000)
+    hi_chamf = BRepPrimAPI_MakeCone(
+        gp_Ax2(gp_Pnt(126.700, y_hi_front, 115.160), gp_Dir(0, 1, 0)),
+        4.600,
+        5.000,
+        0.40,
+    ).Shape()
+
+    extended = fuse_shapes([carr_base, lo_cyl_b, lo_cyl_t, lo_mid, hi_body, hi_chamf])
+
+    # Advanced magnet pockets + preserved adjacent reliefs
+    cuts = [
+        # Lower twin 8x5 mm magnet pockets shifted forward by ext_lower (preserving 0.400 mm front wall)
+        make_cyl_y(126.700, 70.685, 139.500 - ext_lower, 146.500, 4.050),
+        make_cyl_y(126.700, 80.235, 139.500 - ext_lower, 146.500, 4.050),
+        # Lower oval boss top kinematic cap-nut relief
+        make_cyl_y(126.700, 89.260, 136.500, 141.000, 3.500),
+        # Upper front 8x5 mm magnet pocket shifted forward by ext_upper (5.10 mm deep: 135.60..140.70)
+        make_cyl_y(126.700, 115.160, 134.000, 141.700 - ext_upper, 4.050),
+        # Adjacent stock reliefs around upper boss
+        make_cyl_y(134.574, 116.534, 134.000, 138.650, 3.200),
+        make_cyl_y(122.371, 108.069, 134.000, 138.650, 3.500),
+    ]
+    return cut_shapes(extended, cuts)
+
+
+def build_carriage_side_grip(carr_mod: TopoDS_Shape, front_y: float) -> TopoDS_Shape:
+    """Builds the optional `carriage_side_grip` variant embracing `[a]_toolhead`'s lower side shoulders.
+
+    - Grips flat side shoulders X=[112.50, 140.91], Y=[126.50, 139.06], Z=[65.35, 77.20]
+      with 0.15 mm left / 0.14 mm right slip fit and 1.50 mm x 45-deg front lead-in chamfers.
+    - Stops at Z >= 65.35 mm (strictly above `[a]_rapidohf_mount` / `[a]_v6chp_mount` at Z <= 65.16 mm)
+      and Y >= 126.50 mm (5.45 mm clear behind toolhead side screw counterbore at Y=117.95, R=3.10).
+    - Top bridge (Z=77.20 mm) cleanly clears the upper Siboor CNC standoff counterbore top (Z=76.12 mm)
+      with >= 1.08 mm solid ABS above the bore while leaving >= 7.57 mm below `gear_plate` / `[a]_latch`.
+    """
+    cheek_l = make_box(105.00, 126.50, 65.35, 112.35, 141.50, 77.20)
+    cheek_r = make_box(141.05, 126.50, 65.35, 148.40, 141.50, 77.20)
+    gripped = fuse_shapes([carr_mod, cheek_l, cheek_r])
+
+    lead_l_in = _make_prism_xy_z([(112.50, 126.30), (110.85, 126.30), (112.50, 128.00)], 64.50, 77.80)
+    lead_r_in = _make_prism_xy_z([(140.90, 126.30), (142.55, 126.30), (140.90, 128.00)], 64.50, 77.80)
+    lead_l_out = _make_prism_xy_z([(104.80, 126.30), (106.50, 126.30), (104.80, 128.00)], 64.50, 77.80)
+    lead_r_out = _make_prism_xy_z([(148.60, 126.30), (146.90, 126.30), (148.60, 128.00)], 64.50, 77.80)
+
+    standoff_access = [
+        make_cyl_y(111.20, 73.019, 120.0, front_y + 2.0, 1.70),
+        make_cyl_y(111.20, 73.019, 120.0, front_y - 3.0, 3.10),
+        make_cyl_y(142.20, 73.019, 120.0, front_y + 2.0, 1.70),
+        make_cyl_y(142.20, 73.019, 120.0, front_y - 3.0, 3.10),
+    ]
+    return cut_shapes(gripped, [lead_l_in, lead_r_in, lead_l_out, lead_r_out, *standoff_access])
+
+
 def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
     """Builds Variant_A_Separate_Carriage_Base_14mm (dY = -14.0 mm, dZ = +8.0 mm) on Lineux v37 baseline.
     Iteration 6.0 (v37 Port) Features:
@@ -741,7 +870,9 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
         make_box(114.50, 141.00, 34.50, 115.80, 146.20, 43.00),
         make_box(137.70, 141.00, 34.50, 139.00, 146.20, 43.00),
     ]
-    carr_mod = cut_shapes(carr_plugged, carr_cuts)
+    carr_base_cuts = cut_shapes(carr_plugged, carr_cuts)
+    carr_mod = extend_carriage_front_bosses(carr_base_cuts, ext_lower=1.0, ext_upper=1.0)
+    carr_side_grip = build_carriage_side_grip(carr_mod, front_y)
 
     # --- 3. 100% Flat-Top ABS-Printable `[a]_duct` (Nozzle-Aligned & Unpierced Arms!) ---
     # Top face stays 100% flat at Z = 52.82 mm for upside-down support-free ABS printing!
@@ -770,6 +901,7 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
     return {
         "carriage_base": cbase_mod,
         "carriage": carr_mod,
+        "carriage_side_grip": carr_side_grip,
         "[a]_duct": aduct_mod,
         "duct_extension": dext_mod,
         "led_mount": ledm_mod,
@@ -969,6 +1101,7 @@ def export_assembly_step(
     tool_meta: dict,
     include_tool: bool,
     out_path: str,
+    use_side_grip: bool = False,
 ) -> None:
     doc, shape_tool, color_tool = create_xde_doc()
 
@@ -988,6 +1121,10 @@ def export_assembly_step(
     # 3. Modified Parts for this Variant:
     for mname, mshape in mod_parts.items():
         if mname.endswith("_insert"):
+            continue
+        if mname == "carriage_side_grip" and not use_side_grip:
+            continue
+        if mname == "carriage" and use_side_grip:
             continue
         col = COLOR_ACCENT if mname.startswith("[a]_") else COLOR_PRIMARY
         add_colored_part(shape_tool, color_tool, mshape, mname, col)
@@ -1028,12 +1165,15 @@ def export_all_variants():
     with open(f"{CACHE_DIR}/tool_meta.json", "r", encoding="utf-8") as f:
         tool_meta = json.load(f)
 
-    # Clean old variant directories if present
+    # Clean old variant directories if present (ignore handle locks if user has folder open in Explorer)
     if os.path.exists(OUTPUT_ROOT):
         for entry in os.listdir(OUTPUT_ROOT):
             full_p = os.path.join(OUTPUT_ROOT, entry)
             if os.path.isdir(full_p) and entry.startswith("Variant_"):
-                shutil.rmtree(full_p)
+                try:
+                    shutil.rmtree(full_p)
+                except PermissionError:
+                    pass
 
     variants = [
         (
@@ -1077,6 +1217,21 @@ def export_all_variants():
         export_assembly_step(
             vname, vparts, dy, dz, carriage_meta, siboor_meta, tool_meta, True, asm_with_tool
         )
+
+        if "carriage_side_grip" in vparts:
+            asm_sg_tool = os.path.join(cad_dir, "Siboor_Lineux_Carriage_SideGrip_With_Tool_Assembly.step")
+            export_assembly_step(
+                vname,
+                vparts,
+                dy,
+                dz,
+                carriage_meta,
+                siboor_meta,
+                tool_meta,
+                True,
+                asm_sg_tool,
+                use_side_grip=True,
+            )
 
     print(f"\nAll variants generated and exported in {time.time() - t0:.2f}s")
 

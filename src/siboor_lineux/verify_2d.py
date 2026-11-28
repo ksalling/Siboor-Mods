@@ -114,7 +114,7 @@ def render_variant_comparison(out_dir: str):
                 ("duct_extension (flyover)", va_dext, (0, 230, 230), 3),
                 ("Nema 14 Stepper", ca["stepper"], (240, 130, 180), 2),
                 ("5015_adapter (18mm gap)", ca["adapter5015"], (150, 210, 160), 2),
-                ("led_mount (trimmed)", va_ledm, (255, 140, 60), 2),
+                ("led_mount (snap-clip)", va_ledm, (255, 140, 60), 2),
                 ("siboor_carto_mount", va_scarto, (255, 110, 220), 2),
                 ("LineuxTool", ca["tool"], (190, 120, 255), 1),
                 ("hotend_shroud", ca["shroud"], (160, 100, 210), 1),
@@ -231,6 +231,7 @@ def render_variant_comparison(out_dir: str):
     print(f"Saved {out_path2}")
 
     render_duct_nozzle_alignment_2d(out_dir)
+    render_carriage_sidegrip_led_2d(out_dir)
 
 
 def render_duct_nozzle_alignment_2d(out_dir: str):
@@ -388,6 +389,161 @@ def render_duct_nozzle_alignment_2d(out_dir: str):
         lx += 215
 
     out_path = os.path.join(out_dir, "siboor_lineux_duct_nozzle_alignment_2d.png")
+    img.save(out_path)
+    print(f"Saved {out_path}")
+
+
+def render_carriage_sidegrip_led_2d(out_dir: str):
+    """Renders 4-panel 2D diagnostic plot verifying extended carriage bosses, carriage_side_grip, and led_mount."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from OCP.TopAbs import TopAbs_EDGE
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS
+    from OCP.gp import gp_Ax1, gp_Dir, gp_Pln, gp_Pnt, gp_Trsf
+
+    with open(f"{CACHE_DIR}/carriage_meta.json", "r", encoding="utf-8") as f:
+        carriage_meta = json.load(f)
+    with open(f"{CACHE_DIR}/tool_meta.json", "r", encoding="utf-8") as f:
+        tool_meta = json.load(f)
+
+    dy, dz = VARIANT_A_DY, VARIANT_A_DZ
+    gen_dir = f"{CACHE_DIR}/generated"
+    va_prefix = "Variant_A_Separate_Carriage_Base_14mm"
+    va_carr = load_brep(f"{gen_dir}/{va_prefix}_carriage.brep")
+    va_sg = load_brep(f"{gen_dir}/{va_prefix}_carriage_side_grip.brep")
+    va_led = load_brep(f"{gen_dir}/{va_prefix}_led_mount.brep")
+    va_carto = load_brep(f"{gen_dir}/{va_prefix}_siboor_cartographer_mount.brep")
+    va_aduct = load_brep(f"{gen_dir}/{va_prefix}_a_duct.brep")
+    stock_carr = translate_shape(load_brep(carriage_meta["carriage"]["brep"]), 0, dy, dz)
+
+    tool = translate_shape(load_brep(tool_meta["[a]_toolhead"]["brep"]), 0, dy, dz)
+    rmount = translate_shape(load_brep(tool_meta["[a]_rapidohf_mount"]["brep"]), 0, dy, dz)
+    gplate = translate_shape(load_brep(carriage_meta["gear_plate"]["brep"]), 0, dy, dz)
+    latch = load_brep(f"{gen_dir}/{va_prefix}_a_latch.brep")
+
+    W, H = 1920, 1080
+    img = Image.new("RGB", (W, H), (16, 18, 24))
+    draw = ImageDraw.Draw(img)
+
+    # Panel 1: Carriage Extended Bosses (X = 126.70 mm YZ section)
+    def p1_xy(y, z):
+        sc = 7.6
+        return (int(55 + (y - 122.0) * sc), int(H - 95 - (z - 56.0) * sc))
+
+    draw.text((40, 14), "1. Carriage Centerline (X=126.70): +1.0mm Lower/Upper Bosses & Advanced Magnet Pockets", fill=(240, 242, 250))
+    for yg in range(125, 151, 5):
+        a, b = p1_xy(yg, 58), p1_xy(yg, 134)
+        draw.line([a, b], fill=(28, 32, 42), width=1)
+        draw.text((a[0] - 12, H - 80), f"Y={yg}", fill=(120, 130, 150))
+    for zg in range(60, 136, 10):
+        a, b = p1_xy(122, zg), p1_xy(149, zg)
+        draw.line([a, b], fill=(28, 32, 42), width=1)
+        draw.text((12, a[1] - 6), f"Z={zg}", fill=(120, 130, 150))
+
+    for seg in section_wires_2d(stock_carr, "X", 126.70):
+        pts = [p1_xy(y, z) for y, z in seg if 58 <= z <= 134]
+        if len(pts) >= 2:
+            _draw_dashed_polyline(draw, pts, (130, 135, 150), width=1, dash=4.0, gap=4.0)
+    for seg in section_wires_2d(tool, "X", 126.70):
+        pts = [p1_xy(y, z) for y, z in seg if 58 <= z <= 134]
+        if len(pts) >= 2:
+            draw.line(pts, fill=(190, 120, 255), width=2)
+    for seg in section_wires_2d(va_carr, "X", 126.70):
+        pts = [p1_xy(y, z) for y, z in seg if 58 <= z <= 134]
+        if len(pts) >= 2:
+            draw.line(pts, fill=(70, 220, 120), width=3)
+
+    # Panel 2: Side-Grip XY Slices (Z=68.0 lower cheek + Z=73.02 CNC standoff bore)
+    draw.text((510, 14), "2. Side-Grip Cheeks XY (Top: Z=73.02 Bore, Bot: Z=68.0 Cheek)", fill=(240, 242, 250))
+    for zv, y_base, lbl in [(73.02, 460, "Z=73.02mm (Coaxial Dia 6.2mm Standoff Bore)"), (68.0, 920, "Z=68.00mm (0.15mm Slip Fit, 45deg Lead-In)")]:
+        def p2_xy(x, y):
+            sc = 8.4
+            return (int(530 + (x - 101.0) * sc), int(y_base - (147.0 - y) * sc))
+
+        draw.text((510, y_base - 395), lbl, fill=(215, 222, 240))
+        _draw_dashed_polyline(draw, [p2_xy(102, 126.5), p2_xy(151, 126.5)], (0, 215, 235), width=1)
+        _draw_dashed_polyline(draw, [p2_xy(102, 121.05), p2_xy(151, 121.05)], (255, 110, 110), width=1)
+        for seg in section_wires_2d(tool, "Z", zv):
+            pts = [p2_xy(x, y) for x, y in seg]
+            if len(pts) >= 2:
+                draw.line(pts, fill=(190, 120, 255), width=2)
+        for seg in section_wires_2d(va_sg, "Z", zv):
+            pts = [p2_xy(x, y) for x, y in seg]
+            if len(pts) >= 2:
+                draw.line(pts, fill=(60, 200, 255), width=2)
+
+    # Panel 3: Front XZ Section (Y = 132.0 mm) showing side-grip Z bounds vs hotend mount & gear_plate/latch
+    def p3_xz(x, z):
+        sc = 8.2
+        return (int(1000 + (x - 100.0) * sc), int(H - 95 - (z - 52.0) * sc))
+
+    draw.text((990, 14), "3. Front XZ Section (Y=132.0): Grip Z=[65.35..77.20], Above Mounts, Open Bore", fill=(240, 242, 250))
+    _draw_dashed_polyline(draw, [p3_xz(101, 65.16), p3_xz(152, 65.16)], (255, 110, 110), width=1)
+    for sh, col, w in [(rmount, (255, 120, 80), 2), (gplate, (240, 140, 190), 2), (latch, (255, 205, 35), 2), (tool, (190, 120, 255), 2), (va_sg, (60, 200, 255), 3)]:
+        for seg in section_wires_2d(sh, "Y", 132.0):
+            pts = [p3_xz(x, z) for x, z in seg if 52 <= z <= 135]
+            if len(pts) >= 2:
+                draw.line(pts, fill=col, width=w)
+
+    # Panel 4: LED Mount (Top: YZ Centerline X=126.70, Bot: Tilted Snap-Clip Pocket u=99.88)
+    draw.text((1490, 14), "4. led_mount: Restored Cup + Dual Snap Clips (9.10mm Throat)", fill=(240, 242, 250))
+    def p4a_xy(y, z):
+        sc = 11.5
+        return (int(1510 + (y - 144.0) * sc), int(500 - (z - 8.0) * sc))
+
+    draw.text((1500, 42), "Top: YZ Centerline (X=126.70mm) vs Carto & Duct", fill=(215, 222, 240))
+    for sh, col, w in [(va_carto, (255, 110, 220), 2), (va_aduct, (255, 205, 35), 2), (va_led, (255, 140, 60), 3)]:
+        for seg in section_wires_2d(sh, "X", 126.70):
+            pts = [p4a_xy(y, z) for y, z in seg if 8 <= z <= 45]
+            if len(pts) >= 2:
+                draw.line(pts, fill=col, width=w)
+
+    # Tilted pocket cross-section at u = 99.88 mm
+    tr_loc = gp_Trsf()
+    tr_loc.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(1, 0, 0)), math.radians(40.0))
+    led_loc = BRepBuilderAPI_Transform(va_led, tr_loc, True).Shape()
+    pln_u = gp_Pln(gp_Pnt(0, 99.88, 0), gp_Dir(0, 1, 0))
+    sec_u = BRepAlgoAPI_Section(led_loc, pln_u, False)
+    sec_u.Build()
+
+    def p4b_xv(x, v):
+        sc = 23.0
+        return (int(1515 + (x - 118.5) * sc), int(960 - (v - 116.5) * sc))
+
+    draw.text((1500, 560), "Bot: Tilted Cup Section (u=99.88mm) - Barbs & 10mm PCB Zone", fill=(215, 222, 240))
+    # Draw nominal 10mm x 1.6mm NeoPixel PCB outline in cyan dashed
+    pcb_rect = [p4b_xv(121.70, 118.53), p4b_xv(131.70, 118.53), p4b_xv(131.70, 120.13), p4b_xv(121.70, 120.13), p4b_xv(121.70, 118.53)]
+    _draw_dashed_polyline(draw, pcb_rect, (0, 230, 245), width=2, dash=4.0, gap=3.0)
+    exp = TopExp_Explorer(sec_u.Shape(), TopAbs_EDGE)
+    while exp.More():
+        e = TopoDS.Edge_s(exp.Current())
+        ad = BRepAdaptor_Curve(e)
+        u0, u1 = ad.FirstParameter(), ad.LastParameter()
+        pts = []
+        for k in range(13):
+            p = ad.Value(u0 + (u1 - u0) * k / 12.0)
+            pts.append(p4b_xv(p.X(), p.Z()))
+        draw.line(pts, fill=(255, 140, 60), width=3)
+        exp.Next()
+
+    legend = [
+        ("Updated carriage (+1mm)", (70, 220, 120)),
+        ("carriage_side_grip", (60, 200, 255)),
+        ("Stock v37 (dashed)", (130, 135, 150)),
+        ("[a]_toolhead", (190, 120, 255)),
+        ("[a]_rapidohf_mount", (255, 120, 80)),
+        ("led_mount (snap-clip)", (255, 140, 60)),
+        ("10mm NeoPixel PCB", (0, 230, 245)),
+    ]
+    lx = 35
+    for lname, lcol in legend:
+        draw.rectangle([lx, H - 35, lx + 16, H - 19], fill=lcol)
+        draw.text((lx + 22, H - 35), lname, fill=(225, 230, 240))
+        lx += 220
+
+    out_path = os.path.join(out_dir, "siboor_lineux_carriage_sidegrip_led_2d.png")
     img.save(out_path)
     print(f"Saved {out_path}")
 

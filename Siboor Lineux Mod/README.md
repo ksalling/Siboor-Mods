@@ -1,4 +1,4 @@
-# Siboor Lineux Mod — Siboor Voron Trident CNC Carriage Adaptation (Iteration 6.1: Nozzle-Aligned Extended `[a]_duct` on Lineux v37)
+# Siboor Lineux Mod — Siboor Voron Trident CNC Carriage Adaptation (Iteration 6.2: Anti-Wobble Carriage, Side-Grip Option & Snap-Clip NeoPixel Holder)
 
 This repository contains the parametric CAD modifications (`STEP` and `STL`) to mount the **Lineux Hotswap Toolchanger Carriage** (`LineuxCarriage.step` & `LineuxTool.step`) directly onto the stock **Siboor Voron Trident CNC Carriage** (`siboorCNC.step` on an `MGN12H` linear rail block), replacing the stock Lineux `carriage_base` part.
 
@@ -140,6 +140,20 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
     - **Thermal & Multi-Hotend Clearances:** Verified **$0.0000\text{ mm}^3$ collision** across all 4 Lineux hotends: `Rapido Hotend HF v1` (**`3.270 mm`** minimum 2D gap to silicone sock), `V6 CHP` (`3.000 mm`), `TZ V6 3.0` (`6.985 mm`), `E3D Revo Voron` (`4.588 mm`), plus `[a]_rapidohf_shroud_mount` (`15.798 mm`) and `siboorCNC` / `siboor_cartographer_mount` (`0.0000 mm³`).
     - **Drop-In Single-Part Reprint:** Zero changes were made to `carriage_base`, `carriage`, `duct_extension`, `led_mount`, `[a]_latch`, `5015_standoff_x2`, or `siboor_cartographer_mount`. Only **[`[a]_duct.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/%5Ba%5D_duct.stl)** needs to be reprinted.
 
+23. **Carriage Anti-Wobble (+1.0 mm Bosses), Optional Side-Grip Variant & Snap-Clip NeoPixel Holder (Iteration 6.2):**
+    - **`carriage` Front Boss Extension & Magnet Advancement (`carriage.step` / `carriage.stl`):**
+      - Extended both the **lower oval magnet boss** ($Y = 139.10 \to 138.10\text{ mm}$) and **upper circular magnet boss** ($Y = 136.60 \to 135.60\text{ mm}$) forward by **$+1.00\text{ mm}$** in $-Y$ to eliminate the measured toolhead mating gap and stabilize the docked toolhead.
+      - Advanced all three $8 \times 5\text{ mm}$ magnet pockets forward by $+1.00\text{ mm}$ in lockstep (maintaining the $0.400\text{ mm}$ front ABS skin on the two lower pockets at $Y = 138.10 \dots 138.50\text{ mm}$ and the $5.10\text{ mm}$ front pocket depth on the upper boss at $Y = 135.60 \dots 140.70\text{ mm}$) while preserving the top kinematic cap-nut crescent relief ($Z = 89.26\text{ mm}$) and adjacent `gear_plate` / `latch_plate` clearances.
+    - **Optional Side-Gripping `carriage` Variant (`carriage_side_grip.step` / `carriage_side_grip.stl`):**
+      - Built on top of the updated `+1.0 mm` boss `carriage`, adding symmetric left and right stabilizing cheeks ($Z \in [65.35, 77.20\text{ mm}]$, $Y \in [126.50, 141.50\text{ mm}]$) that embrace the lower flat side shoulders of `[a]_toolhead` ($X \in [112.50, 140.91\text{ mm}]$) with a **$0.145\text{ mm}$ per-side slip fit** and $1.50\text{ mm} \times 45^\circ$ front lead-in chamfers.
+      - Strictly terminates at $Z = 65.35\text{ mm}$ ($+0.19\text{ mm}$ above `[a]_rapidohf_mount` / `[a]_v6chp_mount` at $Z \le 65.16\text{ mm}$) and $Y = 126.50\text{ mm}$ ($5.45\text{ mm}$ behind the toolhead side screw counterbore rim at $Y = 121.05\text{ mm}$), while leaving $\ge 7.57\text{ mm}$ clearance below `gear_plate` and `[a]_latch`.
+      - Re-cuts coaxial $\varnothing 6.20\text{ mm}$ through-bores at $(111.20, 73.02)$ and $(142.20, 73.02\text{ mm})$ with a $1.08\text{ mm}$ solid top bridge above the bore for unobstructed M3x16 SHCS installation and hex-key access. Also exported in dedicated [`Siboor_Lineux_Carriage_SideGrip_With_Tool_Assembly.step`](Variant_A_Separate_Carriage_Base_14mm/CAD/Siboor_Lineux_Carriage_SideGrip_With_Tool_Assembly.step).
+    - **Snap-Clip NeoPixel Holder (`led_mount.step` / `led_mount.stl`):**
+      - Removed the legacy $Z = 25.0\text{ mm}$ lower trim cut that previously sliced off the lower PCB retention lip; the full angled cup ($Z_{\text{min}} = 22.28\text{ mm}$) still clears `siboor_cartographer_mount` by **$10.18\text{ mm}$** with zero interference.
+      - Added **dual cantilevered side flex-snap clips** ($3.40\text{ mm}$ wide $\times$ $1.20\text{ mm}$ thick spring fingers flanked by $0.85\text{ mm}$ relief slits) with inward $45^\circ$ ramped barbs creating a **$9.10\text{ mm}$ snap throat** and $1.80\text{ mm}$ deep seat pocket for a standard $10\text{ mm}$ round StealthBurner / mini-button NeoPixel PCB ($\sim 1.6\text{ mm}$ thick), plus a **$4.60\text{ mm}$ rear-top wire exit notch**.
+      - Verified `solids=1`, `BRepCheck.IsValid=True`, support-free ABS printability, and `0` open STL edges on `led_mount.stl`.
+    - **What to Reprint:** Print **[`carriage.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/carriage.stl)** *or* **[`carriage_side_grip.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/carriage_side_grip.stl)**, plus **[`led_mount.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/led_mount.stl)**. All other Variant A parts (`carriage_base`, `[a]_duct`, `duct_extension`, `[a]_latch`, `5015_standoff_x2`, `siboor_cartographer_mount`) remain unchanged.
+
 ---
 
 ## Fastener Bill of Materials (BOM) & Joint Mapping
@@ -166,9 +180,10 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
 | :--- | :--- | :---: | :--- |
 | **`[a]_duct`** | **Top Face ($Z = 52.82\text{ mm}$)** (Print upside-down) | **None** | 100% flat top face. Cooling arms angle upward at $\sim 45^\circ$. |
 | **`carriage_base`** | **Front Face ($Y = 146.10\text{ mm}$)** | **None** | Vertical airflow channel prints as open side walls. Blind pockets face upward. |
-| **`carriage`** | **Rear Face ($Y = 146.10\text{ mm}$)** | **N/A** | Identical flat-back print orientation to stock Lineux `carriage`. |
+| **`carriage`** | **Rear Face ($Y = 146.10\text{ mm}$)** | **N/A** | Flat-back print orientation with $+1.0\text{ mm}$ extended front bosses and magnet pockets. |
+| **`carriage_side_grip`** | **Rear Face ($Y = 146.10\text{ mm}$)** | **None** | Side-grip cheeks extrude straight upward ($-Y$) vertically from the build plate. |
 | **`duct_extension`** | **Rear Flange** | **None** | Stock $28.37\text{ mm}$ length with forward male sealing spigot. |
-| **`led_mount`** | **Front Face** | **None** | Trimmed compact bracket with aligned $\varnothing 3.4\text{ mm}$ holes. |
+| **`led_mount`** | **Front Face** | **None** | Full lower cup + dual side flex-snap clips for $10\text{ mm}$ round NeoPixel PCB; aligned $\varnothing 3.4\text{ mm}$ holes. |
 | **`siboor_cartographer_mount`** | **Top Face ($Z = 14.52\text{ mm}$)** | **N/A** | Simple bracket with counterbored vertical M3 holes. |
 | **`[a]_latch`** | **Side Face ($Y = 140.50\text{ mm}$)** | **None** | Flat side face on build plate. Horizontal channels print cleanly. |
 | **`5015_standoff_x2`** | **End Face ($Y = 160.10\text{ mm}$)** | **None** | Print vertically on either end face with brim/raft for bed adhesion. |
@@ -181,6 +196,7 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
 Siboor Lineux Mod/
 ├── README.md
 ├── docs/
+│   ├── siboor_lineux_carriage_sidegrip_led_2d.png
 │   ├── siboor_lineux_duct_nozzle_alignment_2d.png
 │   ├── siboor_lineux_variants_ab_centerline_2d.png
 │   ├── siboor_lineux_variants_ab_xy_slices_2d.png
@@ -195,10 +211,12 @@ Siboor Lineux Mod/
     │   ├── 5015_standoff_x2_OD4_insert.step
     │   ├── carriage_base.step
     │   ├── carriage.step
+    │   ├── carriage_side_grip.step
     │   ├── duct_extension.step
     │   ├── led_mount.step
     │   ├── siboor_cartographer_mount.step
     │   ├── Siboor_Lineux_Carriage_Assembly.step
+    │   ├── Siboor_Lineux_Carriage_SideGrip_With_Tool_Assembly.step
     │   └── Siboor_Lineux_Carriage_With_Tool_Assembly.step
     └── STL/
         ├── [a]_duct.stl
@@ -208,6 +226,7 @@ Siboor Lineux Mod/
         ├── 5015_standoff_x2_OD4_insert.stl
         ├── carriage_base.stl
         ├── carriage.stl
+        ├── carriage_side_grip.stl
         ├── duct_extension.stl
         ├── led_mount.stl
         └── siboor_cartographer_mount.stl
