@@ -621,19 +621,22 @@ def extend_carriage_front_bosses(
     ext_lower: float = 1.0,
     ext_upper: float = 1.0,
 ) -> TopoDS_Shape:
-    """Extends carriage front mating bosses forward (-Y) and advances their 8x5 mm magnet pockets.
+    """Extends carriage front mating bosses forward (-Y) with front-loaded 8x5 mm pockets & rear knockouts.
 
-    - Lower oval boss: extends Y=139.100 -> 139.100 - ext_lower (138.100 mm) and advances both
-      rear-loaded 8x5 mm magnet pockets forward by ext_lower so the front skin stays 0.400 mm thick.
-      Re-cuts the top kinematic cap-nut relief at (126.700, 89.260, R=3.500).
+    - Lower oval boss: extends Y=139.100 -> 139.100 - ext_lower (138.100 mm), plugs the stock
+      rear-loaded bores flush to Y=146.100 mm, cuts 5.10 mm deep front-loaded open magnet pockets
+      (Y=138.100..143.200 mm, 0.00 mm front wall, 2.90 mm solid backing wall), and adds centered
+      dia 2.20 mm rear knockout holes through Y=143.200..146.100 mm.
     - Upper circular boss: extends Y=136.600 -> 136.600 - ext_upper (135.600 mm) with matching
-      0.40 mm x 45-deg front chamfer and advances its 5.10 mm deep front magnet pocket forward by ext_upper.
-      Re-cuts adjacent fastener/gear-plate crescent reliefs at (134.574, 116.534) and (122.371, 108.069).
+      0.40 mm x 45-deg front chamfer, advances its 5.10 mm deep front pocket to Y=135.600..140.700 mm,
+      and restores the stock dia 2.00 mm rear knockout hole at (127.796, 116.893).
     """
     y_lo_front = 139.100 - ext_lower
     lo_cyl_b = make_cyl_y(126.700, 70.685, y_lo_front, 139.600, 5.650)
     lo_cyl_t = make_cyl_y(126.700, 80.235, y_lo_front, 139.600, 5.650)
     lo_mid = make_box(121.050, y_lo_front, 70.685, 132.350, 139.600, 80.235)
+    lo_plug_b = make_cyl_y(126.700, 70.685, 139.000, 146.100, 4.100)
+    lo_plug_t = make_cyl_y(126.700, 80.235, 139.000, 146.100, 4.100)
 
     y_hi_front = 136.600 - ext_upper
     hi_body = make_cyl_y(126.700, 115.160, y_hi_front + 0.40, 141.750, 5.000)
@@ -644,17 +647,21 @@ def extend_carriage_front_bosses(
         0.40,
     ).Shape()
 
-    extended = fuse_shapes([carr_base, lo_cyl_b, lo_cyl_t, lo_mid, hi_body, hi_chamf])
+    extended = fuse_shapes([carr_base, lo_cyl_b, lo_cyl_t, lo_mid, lo_plug_b, lo_plug_t, hi_body, hi_chamf])
 
-    # Advanced magnet pockets + preserved adjacent reliefs
     cuts = [
-        # Lower twin 8x5 mm magnet pockets shifted forward by ext_lower (preserving 0.400 mm front wall)
-        make_cyl_y(126.700, 70.685, 139.500 - ext_lower, 146.500, 4.050),
-        make_cyl_y(126.700, 80.235, 139.500 - ext_lower, 146.500, 4.050),
+        # Lower front-loaded 8x5 mm magnet pockets (5.10 mm deep: 138.10..143.20, 0.00 mm front wall)
+        make_cyl_y(126.700, 70.685, 137.000, y_lo_front + 5.100, 4.050),
+        make_cyl_y(126.700, 80.235, 137.000, y_lo_front + 5.100, 4.050),
+        # Lower dia 2.20 mm rear knockout holes through 2.90 mm solid backing wall
+        make_cyl_y(126.700, 70.685, 142.500, 146.600, 1.100),
+        make_cyl_y(126.700, 80.235, 142.500, 146.600, 1.100),
         # Lower oval boss top kinematic cap-nut relief
         make_cyl_y(126.700, 89.260, 136.500, 141.000, 3.500),
         # Upper front 8x5 mm magnet pocket shifted forward by ext_upper (5.10 mm deep: 135.60..140.70)
         make_cyl_y(126.700, 115.160, 134.000, 141.700 - ext_upper, 4.050),
+        # Restored stock dia 2.00 mm rear knockout hole on upper circular magnet boss
+        make_cyl_y(127.796, 116.893, 140.000, 146.600, 1.000),
         # Adjacent stock reliefs around upper boss
         make_cyl_y(134.574, 116.534, 134.000, 138.650, 3.200),
         make_cyl_y(122.371, 108.069, 134.000, 138.650, 3.500),
