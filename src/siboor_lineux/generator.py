@@ -619,7 +619,8 @@ def build_extended_duct_variant_a(raw_aduct: TopoDS_Shape, dy: float, dz: float)
 def extend_carriage_front_bosses(
     carr_base: TopoDS_Shape,
     ext_lower: float = 1.0,
-    ext_upper: float = 1.0,
+    ext_upper: float = 1.838,
+    ext_guide: float = 0.838,
 ) -> TopoDS_Shape:
     """Extends carriage front mating bosses forward (-Y) with front-loaded 8x5 mm pockets & rear knockouts.
 
@@ -627,9 +628,12 @@ def extend_carriage_front_bosses(
       rear-loaded bores flush to Y=146.100 mm, cuts 5.10 mm deep front-loaded open magnet pockets
       (Y=138.100..143.200 mm, 0.00 mm front wall, 2.90 mm solid backing wall), and adds centered
       dia 2.20 mm rear knockout holes through Y=143.200..146.100 mm.
-    - Upper circular boss: extends Y=136.600 -> 136.600 - ext_upper (135.600 mm) with matching
-      0.40 mm x 45-deg front chamfer, advances its 5.10 mm deep front pocket to Y=135.600..140.700 mm,
+    - Upper circular boss: extends Y=136.600 -> 136.600 - ext_upper (134.762 mm at +1.838 mm) with matching
+      0.40 mm x 45-deg front chamfer, advances its 5.10 mm deep front pocket to Y=134.762..139.862 mm,
       and restores the stock dia 2.00 mm rear knockout hole at (127.796, 116.893).
+    - Upper M5 bushing guide boss: extends Y=138.595 -> 138.595 - ext_guide (137.757 mm at +0.838 mm)
+      with matching 0.40 mm x 45-deg front chamfer, advances its 3.10 mm deep dia 7.00 mm pocket to
+      Y=137.757..140.857 mm, and preserves its coaxial dia 5.00 mm rear through-bore (Y=140.857..146.100 mm).
     """
     y_lo_front = 139.100 - ext_lower
     lo_cyl_b = make_cyl_y(126.700, 70.685, y_lo_front, 139.600, 5.650)
@@ -647,7 +651,19 @@ def extend_carriage_front_bosses(
         0.40,
     ).Shape()
 
-    extended = fuse_shapes([carr_base, lo_cyl_b, lo_cyl_t, lo_mid, lo_plug_b, lo_plug_t, hi_body, hi_chamf])
+    y_gd_front = 138.595 - ext_guide
+    gd_body = make_cyl_y(126.700, 123.710, y_gd_front + 0.40, 141.750, 5.000)
+    gd_chamf = BRepPrimAPI_MakeCone(
+        gp_Ax2(gp_Pnt(126.700, y_gd_front, 123.710), gp_Dir(0, 1, 0)),
+        4.600,
+        5.000,
+        0.40,
+    ).Shape()
+
+    extended = fuse_shapes([
+        carr_base, lo_cyl_b, lo_cyl_t, lo_mid, lo_plug_b, lo_plug_t,
+        hi_body, hi_chamf, gd_body, gd_chamf,
+    ])
 
     cuts = [
         # Lower front-loaded 8x5 mm magnet pockets (5.10 mm deep: 138.10..143.20, 0.00 mm front wall)
@@ -658,13 +674,16 @@ def extend_carriage_front_bosses(
         make_cyl_y(126.700, 80.235, 142.500, 146.600, 1.100),
         # Lower oval boss top kinematic cap-nut relief
         make_cyl_y(126.700, 89.260, 136.500, 141.000, 3.500),
-        # Upper front 8x5 mm magnet pocket shifted forward by ext_upper (5.10 mm deep: 135.60..140.70)
-        make_cyl_y(126.700, 115.160, 134.000, 141.700 - ext_upper, 4.050),
+        # Upper front 8x5 mm magnet pocket shifted forward by ext_upper (5.10 mm deep: 134.762..139.862)
+        make_cyl_y(126.700, 115.160, 133.500, 141.700 - ext_upper, 4.050),
         # Restored stock dia 2.00 mm rear knockout hole on upper circular magnet boss
-        make_cyl_y(127.796, 116.893, 140.000, 146.600, 1.000),
+        make_cyl_y(127.796, 116.893, 139.000, 146.600, 1.000),
+        # Upper M5 bushing guide pocket (3.10 mm deep: 137.757..140.857) + preserved rear dia 5.00 mm bore
+        make_cyl_y(126.700, 123.710, 136.500, 141.695 - ext_guide, 3.500),
+        make_cyl_y(126.700, 123.710, 140.500, 146.600, 2.500),
         # Adjacent stock reliefs around upper boss
-        make_cyl_y(134.574, 116.534, 134.000, 138.650, 3.200),
-        make_cyl_y(122.371, 108.069, 134.000, 138.650, 3.500),
+        make_cyl_y(134.574, 116.534, 133.500, 138.650, 3.200),
+        make_cyl_y(122.371, 108.069, 133.500, 138.650, 3.500),
     ]
     return cut_shapes(extended, cuts)
 
@@ -672,19 +691,20 @@ def extend_carriage_front_bosses(
 def build_carriage_side_grip(carr_mod: TopoDS_Shape, front_y: float) -> TopoDS_Shape:
     """Builds the optional `carriage_side_grip` variant embracing `[a]_toolhead`'s lower side shoulders.
 
-    - Grips flat side shoulders X=[112.50, 140.91], Y=[126.50, 139.06], Z=[65.35, 77.20]
-      with 0.15 mm left / 0.14 mm right slip fit and 1.50 mm x 45-deg front lead-in chamfers.
+    - Grips flat side shoulders (toolhead X=[112.495, 140.905]) across Z=[65.35, 77.20], Y=[126.50, 141.50]
+      with inner faces tightened by 0.375 mm/side to X=112.725 and X=140.675 (27.950 mm total span)
+      and 1.50 mm x 45-deg front lead-in chamfers.
     - Stops at Z >= 65.35 mm (strictly above `[a]_rapidohf_mount` / `[a]_v6chp_mount` at Z <= 65.16 mm)
       and Y >= 126.50 mm (5.45 mm clear behind toolhead side screw counterbore at Y=117.95, R=3.10).
     - Top bridge (Z=77.20 mm) cleanly clears the upper Siboor CNC standoff counterbore top (Z=76.12 mm)
       with >= 1.08 mm solid ABS above the bore while leaving >= 7.57 mm below `gear_plate` / `[a]_latch`.
     """
-    cheek_l = make_box(105.00, 126.50, 65.35, 112.35, 141.50, 77.20)
-    cheek_r = make_box(141.05, 126.50, 65.35, 148.40, 141.50, 77.20)
+    cheek_l = make_box(105.00, 126.50, 65.35, 112.725, 141.50, 77.20)
+    cheek_r = make_box(140.675, 126.50, 65.35, 148.40, 141.50, 77.20)
     gripped = fuse_shapes([carr_mod, cheek_l, cheek_r])
 
-    lead_l_in = _make_prism_xy_z([(112.50, 126.30), (110.85, 126.30), (112.50, 128.00)], 64.50, 77.80)
-    lead_r_in = _make_prism_xy_z([(140.90, 126.30), (142.55, 126.30), (140.90, 128.00)], 64.50, 77.80)
+    lead_l_in = _make_prism_xy_z([(112.875, 126.30), (111.225, 126.30), (112.875, 128.00)], 64.50, 77.80)
+    lead_r_in = _make_prism_xy_z([(140.525, 126.30), (142.175, 126.30), (140.525, 128.00)], 64.50, 77.80)
     lead_l_out = _make_prism_xy_z([(104.80, 126.30), (106.50, 126.30), (104.80, 128.00)], 64.50, 77.80)
     lead_r_out = _make_prism_xy_z([(148.60, 126.30), (146.90, 126.30), (148.60, 128.00)], 64.50, 77.80)
 
@@ -878,7 +898,9 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
         make_box(137.70, 141.00, 34.50, 139.00, 146.20, 43.00),
     ]
     carr_base_cuts = cut_shapes(carr_plugged, carr_cuts)
-    carr_mod = extend_carriage_front_bosses(carr_base_cuts, ext_lower=1.0, ext_upper=1.0)
+    carr_mod = extend_carriage_front_bosses(
+        carr_base_cuts, ext_lower=1.0, ext_upper=1.838, ext_guide=0.838
+    )
     carr_side_grip = build_carriage_side_grip(carr_mod, front_y)
 
     # --- 3. 100% Flat-Top ABS-Printable `[a]_duct` (Nozzle-Aligned & Unpierced Arms!) ---
