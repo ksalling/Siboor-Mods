@@ -1,4 +1,4 @@
-# Siboor Lineux Mod — Siboor Voron Trident CNC Carriage Adaptation (Iteration 6.3: Captive-Hex Acorn Nut Seats, Z-Slotted Upper Guide, Ø4.50 mm Inserts & Calibrated Bores)
+# Siboor Lineux Mod — Siboor Voron Trident CNC Carriage Adaptation (Iteration 6.4: Calibrated 28.55 mm Side-Grip Slip Fit & Extra Upper Acorn-Nut Clearance)
 
 This repository contains the parametric CAD modifications (`STEP` and `STL`) to mount the **Lineux Hotswap Toolchanger Carriage** (`LineuxCarriage.step` & `LineuxTool.step`) directly onto the stock **Siboor Voron Trident CNC Carriage** (`siboorCNC.step` on an `MGN12H` linear rail block), replacing the stock Lineux `carriage_base` part.
 
@@ -165,6 +165,12 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
       - Plugged all 7 non-acorn oversized $\varnothing 4.75\text{ mm}$ insert holes and re-cut every single one to **$\varnothing 4.50\text{ mm}$ ($R = 2.250\text{ mm}$)** with $0.45\text{ mm} \times 45^\circ$ entry chamfers (`0` leftover $\varnothing 4.75\text{ mm}$ bores).
       - Enlarged the HGX gear dowel bore at $(117.43, 101.67\text{ mm})$ from $\varnothing 3.00\text{ mm}$ to **$\varnothing 3.18\text{ mm}$** with a $0.45\text{ mm} \times 45^\circ$ front lead-in chamfer, and enlarged both MR63/623 bearing bores at $(109.85, 112.87)$ and $(141.82, 125.03\text{ mm})$ from $\varnothing 6.10\text{ mm}$ to **$\varnothing 6.20\text{ mm}$**.
     - **Fine Binary STL Tessellation:** Upgraded `export_stl` to clean B-Rep triangulations (`0.015 mm` linear / `0.10 rad` angular binary STL), eliminating the 5 `Y = 141.75 mm` open edges and rendering all bearing, dowel, hex, and insert bores dead-round.
+
+25. **Calibrated `carriage_side_grip` Slip Fit (`28.55 mm`) & Extra Upper Acorn-Nut Clearance (Iteration 6.4):**
+    - **Side-Grip Slip-Fit Recalibration (`carriage_side_grip.step` / `carriage_side_grip.stl`):** Widened the side-grip cheek inner span from `27.950 mm` (`X = 112.725..140.675 mm`, which caused `0.31 mm` interference on a `28.37 mm` printed `[a]_toolhead`) to **`28.550 mm`** (`X = 112.425..140.975 mm`, `+0.140 mm` over nominal `28.410 mm` CAD toolhead; prints around `~28.66 mm` for a clean `~0.29 mm` total / `~0.145 mm` per side slip fit). Paired with shifted $1.50\text{ mm} \times 45^\circ$ front lead-in chamfers and $2.00\text{ mm} \times 45^\circ$ top-inner funnel guide chamfers (`Z = 77.80..79.80 mm`), retaining **`1.933 mm`** solid ABS wall above the `Ø6.20 mm` standoff counterbores.
+    - **Deeper/Wider Upper Acorn-Nut Guide Clearance (`carriage` & `carriage_side_grip`):** Deepened the `Ø7.40 mm` upper hex-shoulder recess by $+0.60\text{ mm}$ to $Y = 140.200\text{ mm}$ ($4.20\text{ mm}$ behind `[a]_toolhead`'s $Y = 136.000\text{ mm}$ rear face) and widened the $0.45\text{ mm} \times 45^\circ$ lofted funnel and vertical Z-slotted dome guide from $5.65\text{ mm}$ to **`6.00 × 6.90 mm`** (`Z = 123.260..124.160 mm`), retaining a solid `0.800 mm` septum above the upper magnet pocket (`1.050 mm` behind `Y = 140.65 mm`).
+    - **Parallel Bosses Preserved:** Lower (`Y = 139.062 mm`, `7.038 mm` height) and upper (`Y = 136.000 mm`, `10.100 mm` height) magnet bosses remain unchanged; physical inspection confirmed flush, level seating once `8 × 5 mm` magnets are installed.
+    - **What to Reprint:** Only **[`carriage_side_grip.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/carriage_side_grip.stl)** (or **[`carriage.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/carriage.stl)** if not using side grips) changed; all other Variant A STLs (`carriage_base`, `[a]_duct`, `duct_extension`, `led_mount`, `[a]_latch`, `5015_standoff_x2`, `siboor_cartographer_mount`) are unchanged.
 
 ---
 

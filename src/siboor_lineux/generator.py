@@ -743,8 +743,8 @@ def refine_carriage_hardware_interfaces(carr: TopoDS_Shape, front_y: float) -> T
        ~3.0 mm acorn nut hex shoulder 0.54 mm below the Y=139.062 mm mating face so `[a]_toolhead`
        seats flat on `carriage`.
     3. Replaces the stock upper M5 bushing bore with a recessed dia 7.40 mm hex-shoulder relief
-       (Y=138.595..139.600 mm) leading via a 0.45 mm x 45-deg funnel chamfer into a direct vertical
-       Z-slotted dome guide (5.65 x 6.55 mm stadium, Z=123.260..124.160 mm) for zero Z-binding.
+       (Y=138.595..140.200 mm) leading via a 0.45 mm x 45-deg funnel chamfer into a direct vertical
+       Z-slotted dome guide (6.00 x 6.90 mm stadium, Z=123.260..124.160 mm) for zero Z-binding.
     4. Tightens all 7 non-acorn heat-set insert bores to dia 4.50 mm (R=2.250 mm, for 5.0 mm OD inserts)
        with 0.45 mm x 45-deg entry chamfers.
     5. Enlarges the HGX gear dowel bore to dia 3.18 mm (R=1.590 mm) + chamfer and both MR63/623
@@ -786,22 +786,22 @@ def refine_carriage_hardware_interfaces(carr: TopoDS_Shape, front_y: float) -> T
         cuts.append(make_cyl_y(sx, sz, 125.000, front_y - 3.000, 3.100))
 
     # 2. Recessed upper dome guide: dia 7.40 mm hex-shoulder relief + 0.45 mm funnel + Z-slotted stadium
-    cuts.append(make_cyl_y(126.700, 123.710, 138.000, 139.600, 3.700))
+    cuts.append(make_cyl_y(126.700, 123.710, 138.000, 140.200, 3.700))
     funnel_loft = BRepOffsetAPI_ThruSections(True, True, 1e-4)
     funnel_loft.CheckCompatibility(True)
     funnel_loft.AddWire(
         make_rounded_rect_wire_plane(
-            gp_Pnt(126.700, 139.550, 123.710), gp_Dir(1, 0, 0), gp_Dir(0, 0, 1), 3.275, 3.725, 3.270
+            gp_Pnt(126.700, 140.150, 123.710), gp_Dir(1, 0, 0), gp_Dir(0, 0, 1), 3.450, 3.900, 3.445
         )
     )
     funnel_loft.AddWire(
         make_rounded_rect_wire_plane(
-            gp_Pnt(126.700, 140.050, 123.710), gp_Dir(1, 0, 0), gp_Dir(0, 0, 1), 2.825, 3.275, 2.820
+            gp_Pnt(126.700, 140.650, 123.710), gp_Dir(1, 0, 0), gp_Dir(0, 0, 1), 3.000, 3.450, 2.995
         )
     )
     funnel_loft.Build()
     cuts.append(funnel_loft.Shape())
-    cuts.append(_make_stadium_y(126.700, 123.260, 124.160, 139.550, front_y + 0.500, 2.825))
+    cuts.append(_make_stadium_y(126.700, 123.260, 124.160, 140.150, front_y + 0.500, 3.000))
 
     # 3. Tightened dia 4.50 mm (R=2.250 mm) heat-set insert pockets + 0.45 mm entry chamfers
     insert_specs = [
@@ -846,29 +846,29 @@ def build_carriage_side_grip(carr_mod: TopoDS_Shape, front_y: float) -> TopoDS_S
     """Builds the optional `carriage_side_grip` variant embracing `[a]_toolhead`'s lower side shoulders.
 
     - Grips flat side shoulders (toolhead X=[112.495, 140.905]) across Z=[65.35, 79.80], Y=[126.50, 141.50]
-      with inner faces tightened to X=112.725 and X=140.675 (27.950 mm total span), 1.50 mm x 45-deg
-      front lead-in chamfers, and 2.225 mm x 45-deg top-inner guide funnel chamfers to guide the
-      toolhead smoothly into position during docking.
+      with inner faces calibrated to X=112.425 and X=140.975 (28.550 mm total span, +0.140 mm over nominal
+      CAD toolhead width for a clean ABS slip fit), 1.50 mm x 45-deg front lead-in chamfers, and
+      2.00 mm x 45-deg top-inner guide funnel chamfers to guide the toolhead smoothly into position.
     - Stops at Z >= 65.35 mm (strictly above `[a]_rapidohf_mount` / `[a]_v6chp_mount` at Z <= 65.16 mm)
       and Y >= 126.50 mm (5.45 mm clear behind toolhead side screw counterbore at Y=117.95, R=3.10),
       leaving >= 4.97 mm vertical clearance below `gear_plate` / `[a]_latch`.
     - Coaxial dia 6.20 mm Siboor CNC standoff counterbores at (111.20 / 142.20, 73.019) retain
-      >= 1.20 mm solid ABS above and outboard of the bore under the top guide bevel.
+      >= 1.15 mm solid ABS above and outboard of the bore under the top guide bevel.
     """
-    cheek_l = make_box(105.00, 126.50, 65.35, 112.725, 141.50, 79.80)
-    cheek_r = make_box(140.675, 126.50, 65.35, 148.40, 141.50, 79.80)
+    cheek_l = make_box(105.00, 126.50, 65.35, 112.425, 141.50, 79.80)
+    cheek_r = make_box(140.975, 126.50, 65.35, 148.40, 141.50, 79.80)
     gripped = fuse_shapes([carr_mod, cheek_l, cheek_r])
 
-    lead_l_in = _make_prism_xy_z([(112.875, 126.30), (111.225, 126.30), (112.875, 128.00)], 64.50, 80.20)
-    lead_r_in = _make_prism_xy_z([(140.525, 126.30), (142.175, 126.30), (140.525, 128.00)], 64.50, 80.20)
+    lead_l_in = _make_prism_xy_z([(112.575, 126.30), (110.925, 126.30), (112.575, 128.00)], 64.50, 80.20)
+    lead_r_in = _make_prism_xy_z([(140.825, 126.30), (142.475, 126.30), (140.825, 128.00)], 64.50, 80.20)
     lead_l_out = _make_prism_xy_z([(104.80, 126.30), (106.50, 126.30), (104.80, 128.00)], 64.50, 80.20)
     lead_r_out = _make_prism_xy_z([(148.60, 126.30), (146.90, 126.30), (148.60, 128.00)], 64.50, 80.20)
 
     top_l_in = _make_prism_xz_y(
-        [(110.500, 80.00), (112.925, 80.00), (112.925, 77.375), (112.725, 77.575)], 126.00, 141.60
+        [(110.225, 80.00), (112.625, 80.00), (112.625, 77.600), (112.425, 77.800)], 126.00, 141.60
     )
     top_r_in = _make_prism_xz_y(
-        [(142.900, 80.00), (140.475, 80.00), (140.475, 77.375), (140.675, 77.575)], 126.00, 141.60
+        [(143.175, 80.00), (140.775, 80.00), (140.775, 77.600), (140.975, 77.800)], 126.00, 141.60
     )
     top_l_out = _make_prism_xz_y([(104.80, 80.00), (106.70, 80.00), (104.80, 78.10)], 126.00, 141.60)
     top_r_out = _make_prism_xz_y([(148.60, 80.00), (146.70, 80.00), (148.60, 78.10)], 126.00, 141.60)

@@ -432,7 +432,7 @@ def render_carriage_sidegrip_led_2d(out_dir: str):
         sc = 7.6
         return (int(55 + (y - 122.0) * sc), int(H - 95 - (z - 56.0) * sc))
 
-    draw.text((40, 14), "1. Carriage Centerline (X=126.70): +1.0mm Lower/Upper Bosses & Advanced Magnet Pockets", fill=(240, 242, 250))
+    draw.text((40, 14), "1. Carriage Centerline (X=126.70): Parallel Bosses (Y=139.06/136.00) & Deep Guide Slot", fill=(240, 242, 250))
     for yg in range(125, 151, 5):
         a, b = p1_xy(yg, 58), p1_xy(yg, 134)
         draw.line([a, b], fill=(28, 32, 42), width=1)
@@ -457,7 +457,7 @@ def render_carriage_sidegrip_led_2d(out_dir: str):
 
     # Panel 2: Side-Grip XY Slices (Z=68.0 lower cheek + Z=73.02 CNC standoff bore)
     draw.text((510, 14), "2. Side-Grip Cheeks XY (Top: Z=73.02 Bore, Bot: Z=68.0 Cheek)", fill=(240, 242, 250))
-    for zv, y_base, lbl in [(73.02, 460, "Z=73.02mm (Coaxial Dia 6.2mm Standoff Bore)"), (68.0, 920, "Z=68.00mm (0.15mm Slip Fit, 45deg Lead-In)")]:
+    for zv, y_base, lbl in [(73.02, 460, "Z=73.02mm (Coaxial Dia 6.2mm Standoff Bore)"), (68.0, 920, "Z=68.00mm (28.55mm Slip Fit (+0.14mm CAD), 45deg Lead-In)")]:
         def p2_xy(x, y):
             sc = 8.4
             return (int(530 + (x - 101.0) * sc), int(y_base - (147.0 - y) * sc))
@@ -479,7 +479,7 @@ def render_carriage_sidegrip_led_2d(out_dir: str):
         sc = 8.2
         return (int(1000 + (x - 100.0) * sc), int(H - 95 - (z - 52.0) * sc))
 
-    draw.text((990, 14), "3. Front XZ Section (Y=132.0): Grip Z=[65.35..77.20], Above Mounts, Open Bore", fill=(240, 242, 250))
+    draw.text((990, 14), "3. Front XZ Section (Y=132.0): Grip Z=[65.35..79.80], Above Mounts, Open Bore", fill=(240, 242, 250))
     _draw_dashed_polyline(draw, [p3_xz(101, 65.16), p3_xz(152, 65.16)], (255, 110, 110), width=1)
     for sh, col, w in [(rmount, (255, 120, 80), 2), (gplate, (240, 140, 190), 2), (latch, (255, 205, 35), 2), (tool, (190, 120, 255), 2), (va_sg, (60, 200, 255), 3)]:
         for seg in section_wires_2d(sh, "Y", 132.0):
@@ -529,7 +529,7 @@ def render_carriage_sidegrip_led_2d(out_dir: str):
         exp.Next()
 
     legend = [
-        ("Updated carriage (+1mm)", (70, 220, 120)),
+        ("Updated carriage", (70, 220, 120)),
         ("carriage_side_grip", (60, 200, 255)),
         ("Stock v37 (dashed)", (130, 135, 150)),
         ("[a]_toolhead", (190, 120, 255)),
