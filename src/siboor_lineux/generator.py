@@ -231,6 +231,27 @@ def _make_prism_yz_x(pts_yz: list[tuple[float, float]], x1: float, x2: float) ->
     return BRepPrimAPI_MakePrism(face, gp_Vec(x2 - x1, 0.0, 0.0)).Shape()
 
 
+def _make_hex_y(x: float, z: float, y1: float, y2: float, across_flats: float = 5.80) -> TopoDS_Shape:
+    """Builds a regular captive-hex prism along +Y with flat faces oriented at 30/90/150 deg."""
+    r_c = (0.5 * across_flats) / math.cos(math.radians(30.0))
+    pts = [
+        (x + r_c * math.cos(math.radians(a)), z + r_c * math.sin(math.radians(a)))
+        for a in (0, 60, 120, 180, 240, 300)
+    ]
+    return _make_prism_xz_y(pts, y1, y2)
+
+
+def _make_stadium_y(x: float, z1: float, z2: float, y1: float, y2: float, r: float) -> TopoDS_Shape:
+    """Builds a vertically elongated stadium solid along +Y centered at X with arc centers (z1, z2)."""
+    zmin, zmax = min(z1, z2), max(z1, z2)
+    c1 = make_cyl_y(x, zmin, y1, y2, r)
+    c2 = make_cyl_y(x, zmax, y1, y2, r)
+    if zmax - zmin < 1e-4:
+        return fuse_shapes([c1, c2])
+    mid = make_box(x - r, y1, zmin, x + r, y2, zmax)
+    return fuse_shapes([c1, c2, mid])
+
+
 def build_led_mount(raw_ledm: TopoDS_Shape, dy: float, dz: float) -> TopoDS_Shape:
     """Modifies stock led_mount:
     - Shifts by (dy, dz) = (-14.0 mm, +8.0 mm).
@@ -661,15 +682,16 @@ def extend_carriage_front_bosses(
     lo_plug_t = make_cyl_y(126.700, 80.235, 139.500, 146.100, 4.100)
 
     y_hi_front = 136.600 - ext_upper
-    hi_body = make_cyl_y(126.700, 115.160, y_hi_front + 0.40, 141.750, 5.000)
+    hi_body = make_cyl_y(126.700, 115.160, y_hi_front + 0.40, 138.000, 5.000)
     hi_chamf = BRepPrimAPI_MakeCone(
         gp_Ax2(gp_Pnt(126.700, y_hi_front, 115.160), gp_Dir(0, 1, 0)),
         4.600,
         5.000,
         0.40,
     ).Shape()
+    hi_plug = make_cyl_y(126.700, 115.160, 140.500, 141.800, 4.100)
 
-    fuse_list = [carr_base, lo_cyl_b, lo_cyl_t, lo_mid, lo_plug_b, lo_plug_t, hi_body, hi_chamf]
+    fuse_list = [carr_base, lo_cyl_b, lo_cyl_t, lo_mid, lo_plug_b, lo_plug_t, hi_body, hi_chamf, hi_plug]
     if ext_guide > 1e-6:
         y_gd_front = 138.595 - ext_guide
         gd_body = make_cyl_y(126.700, 123.710, y_gd_front + 0.40, 141.750, 5.000)
@@ -706,6 +728,118 @@ def extend_carriage_front_bosses(
             make_cyl_y(126.700, 123.710, 140.500, 146.600, 2.500),
         ])
     return cut_shapes(extended, cuts)
+
+
+def refine_carriage_hardware_interfaces(carr: TopoDS_Shape, front_y: float) -> TopoDS_Shape:
+    """Refines all hardware seating, insert, bearing, and gear dowel interfaces on `carriage`.
+
+    1. Plugs the 4 obsolete MGN12H rail holes, the 3 oversized acorn-nut insert bores, the stock
+       upper guide bore (Z=123.71), and all 7 oversized dia 4.75 mm heat-set insert pockets cleanly
+       flush to front_y (146.100 mm) or their stock pocket exit face.
+    2. Converts the 3 lower acorn nut mounts ((117.095, 70.160), (136.305, 70.160), (126.700, 89.260))
+       to 1.60 mm deep captive M3 hex sockets (5.80 mm across flats, Y=141.00..142.60 mm) backed by a
+       1.70 mm solid clamp web (Y=142.60..144.30 mm, dia 3.30 mm bore) and 1.80 mm deep dia 6.20 mm
+       rear counterbores (Y=144.30..146.10 mm) for sub-flush rear M3x8 BHCS/FHCS screws. Drops the
+       ~3.0 mm acorn nut hex shoulder 0.54 mm below the Y=139.062 mm mating face so `[a]_toolhead`
+       seats flat on `carriage`.
+    3. Replaces the stock upper M5 bushing bore with a recessed dia 7.40 mm hex-shoulder relief
+       (Y=138.595..139.600 mm) leading via a 0.45 mm x 45-deg funnel chamfer into a direct vertical
+       Z-slotted dome guide (5.65 x 6.55 mm stadium, Z=123.260..124.160 mm) for zero Z-binding.
+    4. Tightens all 7 non-acorn heat-set insert bores to dia 4.50 mm (R=2.250 mm, for 5.0 mm OD inserts)
+       with 0.45 mm x 45-deg entry chamfers.
+    5. Enlarges the HGX gear dowel bore to dia 3.18 mm (R=1.590 mm) + chamfer and both MR63/623
+       bearing bores to dia 6.20 mm (R=3.100 mm).
+    """
+    plugs = [
+        # 4 obsolete MGN12H rail holes
+        make_cyl_y(116.700, 56.319, 141.000, front_y, 3.200),
+        make_cyl_y(136.700, 56.319, 141.000, front_y, 3.200),
+        make_cyl_y(116.700, 76.319, 141.000, front_y, 3.200),
+        make_cyl_y(136.700, 76.319, 141.000, front_y, 3.200),
+        # 3 lower acorn-nut insert bores
+        make_cyl_y(117.095, 70.160, 141.000, front_y, 2.450),
+        make_cyl_y(136.305, 70.160, 141.000, front_y, 2.450),
+        make_cyl_y(126.700, 89.260, 141.000, front_y, 2.450),
+        # Upper guide bore at (126.700, 123.710)
+        make_cyl_y(126.700, 123.710, 138.595, front_y, 3.600),
+        # 7 oversized non-acorn heat-set insert pockets
+        make_cyl_y(107.189, 92.476, 141.500, front_y, 2.450),
+        make_cyl_y(108.836, 128.246, 141.500, front_y, 2.450),
+        make_cyl_y(134.574, 116.534, 139.500, 143.600, 2.450),
+        make_cyl_y(141.420, 89.569, 140.500, front_y, 2.450),
+        make_cyl_y(147.374, 131.758, 141.500, front_y, 2.450),
+        make_cyl_y(147.374, 142.347, 141.500, front_y, 2.450),
+        make_cyl_y(150.093, 116.534, 141.500, front_y, 2.450),
+    ]
+    carr_plugged = fuse_shapes([carr, *plugs])
+
+    cuts = []
+    # 1. Recessed captive-hex lower acorn nut seats + rear M3x8 BHCS/FHCS counterbores
+    for ax, az in [(117.095, 70.160), (136.305, 70.160), (126.700, 89.260)]:
+        cuts.append(_make_hex_y(ax, az, 140.500, 142.600, across_flats=5.80))
+        cuts.append(make_cyl_y(ax, az, 142.000, front_y + 0.50, 1.650))
+        cuts.append(make_cyl_y(ax, az, 144.300, front_y + 0.50, 3.100))
+
+    # Preserve clean upper Siboor CNC standoff counterbores & clearance holes
+    for sx, sz in [(111.200, 73.019), (142.200, 73.019)]:
+        cuts.append(make_cyl_y(sx, sz, 125.000, front_y + 2.000, 1.700))
+        cuts.append(make_cyl_y(sx, sz, 125.000, front_y - 3.000, 3.100))
+
+    # 2. Recessed upper dome guide: dia 7.40 mm hex-shoulder relief + 0.45 mm funnel + Z-slotted stadium
+    cuts.append(make_cyl_y(126.700, 123.710, 138.000, 139.600, 3.700))
+    funnel_loft = BRepOffsetAPI_ThruSections(True, True, 1e-4)
+    funnel_loft.CheckCompatibility(True)
+    funnel_loft.AddWire(
+        make_rounded_rect_wire_plane(
+            gp_Pnt(126.700, 139.550, 123.710), gp_Dir(1, 0, 0), gp_Dir(0, 0, 1), 3.275, 3.725, 3.270
+        )
+    )
+    funnel_loft.AddWire(
+        make_rounded_rect_wire_plane(
+            gp_Pnt(126.700, 140.050, 123.710), gp_Dir(1, 0, 0), gp_Dir(0, 0, 1), 2.825, 3.275, 2.820
+        )
+    )
+    funnel_loft.Build()
+    cuts.append(funnel_loft.Shape())
+    cuts.append(_make_stadium_y(126.700, 123.260, 124.160, 139.550, front_y + 0.500, 2.825))
+
+    # 3. Tightened dia 4.50 mm (R=2.250 mm) heat-set insert pockets + 0.45 mm entry chamfers
+    insert_specs = [
+        (107.189, 92.476, 142.275, front_y, True),
+        (108.836, 128.246, 142.275, front_y, True),
+        (134.574, 116.534, 140.275, 143.600, True),
+        (141.420, 89.569, 140.600, front_y, False),
+        (147.374, 131.758, 142.275, front_y, True),
+        (147.374, 142.347, 142.275, front_y, True),
+        (150.093, 116.534, 142.275, front_y, True),
+    ]
+    for ix, iz, y_start, y_end, has_front_bore in insert_specs:
+        cuts.append(make_cyl_y(ix, iz, y_start, y_end + 0.400, 2.250))
+        cuts.append(
+            BRepPrimAPI_MakeCone(
+                gp_Ax2(gp_Pnt(ix, y_end + 0.100, iz), gp_Dir(0, -1, 0)),
+                2.250 + 0.450,
+                2.250,
+                0.450,
+            ).Shape()
+        )
+        if has_front_bore:
+            cuts.append(make_cyl_y(ix, iz, y_start - 1.200, y_start + 0.200, 1.700))
+
+    # 4. Calibrated HGX gear dowel bore (dia 3.18 mm + chamfer) and MR63/623 bearing bores (dia 6.20 mm)
+    cuts.append(make_cyl_y(117.428, 101.673, 134.800, 138.600, 1.590))
+    cuts.append(
+        BRepPrimAPI_MakeCone(
+            gp_Ax2(gp_Pnt(117.428, 135.100, 101.673), gp_Dir(0, 1, 0)),
+            1.940,
+            1.590,
+            0.450,
+        ).Shape()
+    )
+    cuts.append(make_cyl_y(109.852, 112.871, 143.000, 145.700, 3.100))
+    cuts.append(make_cyl_y(141.824, 125.029, 140.800, 143.200, 3.100))
+
+    return cut_shapes(carr_plugged, cuts)
 
 
 def build_carriage_side_grip(carr_mod: TopoDS_Shape, front_y: float) -> TopoDS_Shape:
@@ -924,8 +1058,6 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
         make_cyl_y(111.20, 73.019, 125.0, front_y - 3.0, 3.10),
         make_cyl_y(142.20, 73.019, 125.0, front_y + 2.0, 1.70),
         make_cyl_y(142.20, 73.019, 125.0, front_y - 3.0, 3.10),
-        # Top-RIGHT duct_extension M3 heat-set insert pocket at rear face (ONLY RIGHT in v37; left moved to carriage_base rear):
-        make_cyl_y(141.42, 81.569 + dz, front_y - 5.5, front_y + 1.0, 2.35),
         # Siboor CNC lower plate mounting holes at X=121.45, 131.95, Z=39.05 mm (M3 SHCS counterbores, R=1.85 mm through-hole):
         make_cyl_y(121.45, 39.05, 130.0, front_y + 2.0, 1.85),
         make_cyl_y(121.45, 39.05, 130.0, front_y - 2.5, 3.10),
@@ -938,9 +1070,10 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
         make_box(137.70, 141.00, 34.50, 139.00, 146.20, 43.00),
     ]
     carr_base_cuts = cut_shapes(carr_plugged, carr_cuts)
-    carr_mod = extend_carriage_front_bosses(
+    carr_bosses = extend_carriage_front_bosses(
         carr_base_cuts, ext_lower=0.038, ext_upper=0.600, ext_guide=0.0
     )
+    carr_mod = refine_carriage_hardware_interfaces(carr_bosses, front_y)
     carr_side_grip = build_carriage_side_grip(carr_mod, front_y)
 
     # --- 3. 100% Flat-Top ABS-Printable `[a]_duct` (Nozzle-Aligned & Unpierced Arms!) ---
@@ -1118,8 +1251,10 @@ def build_variant_b_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
 
 def export_stl(shape: TopoDS_Shape, path: str) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    BRepMesh_IncrementalMesh(shape, 0.08, False, 0.2, True)
+    BRepTools.Clean_s(shape)
+    BRepMesh_IncrementalMesh(shape, 0.015, False, 0.10, True)
     writer = StlAPI_Writer()
+    writer.ASCIIMode = False
     writer.Write(shape, path)
 
 

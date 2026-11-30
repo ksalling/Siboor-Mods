@@ -1,4 +1,4 @@
-# Siboor Lineux Mod — Siboor Voron Trident CNC Carriage Adaptation (Iteration 6.2: Anti-Wobble Carriage, Side-Grip Option & Snap-Clip NeoPixel Holder)
+# Siboor Lineux Mod — Siboor Voron Trident CNC Carriage Adaptation (Iteration 6.3: Captive-Hex Acorn Nut Seats, Z-Slotted Upper Guide, Ø4.50 mm Inserts & Calibrated Bores)
 
 This repository contains the parametric CAD modifications (`STEP` and `STL`) to mount the **Lineux Hotswap Toolchanger Carriage** (`LineuxCarriage.step` & `LineuxTool.step`) directly onto the stock **Siboor Voron Trident CNC Carriage** (`siboorCNC.step` on an `MGN12H` linear rail block), replacing the stock Lineux `carriage_base` part.
 
@@ -155,12 +155,25 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
       - Verified `solids=1`, `BRepCheck.IsValid=True`, support-free ABS printability, and `0` open STL edges on `led_mount.stl`.
     - **What to Reprint:** Print **[`carriage.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/carriage.stl)** *or* **[`carriage_side_grip.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/carriage_side_grip.stl)**, plus **[`led_mount.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/led_mount.stl)**. All other Variant A parts (`carriage_base`, `[a]_duct`, `duct_extension`, `[a]_latch`, `5015_standoff_x2`, `siboor_cartographer_mount`) remain unchanged.
 
+24. **Recessed Captive-Hex Acorn Nut Seats, Z-Slotted Upper Guide, Ø4.50 mm Inserts & Fine Binary STL Mesh (Iteration 6.3):**
+    - **Eliminated Acorn Nut Shoulder Lift (`carriage` & `carriage_side_grip`):**
+      - Plugged the 4 obsolete MGN12H rail holes (`(116.70/136.70, 56.32/76.32)`) and the 3 oversized acorn-nut insert bores solid (`Y = 141.00..146.10 mm`) to maximize plate rigidity.
+      - Replaced the 3 lower acorn nut mounts (`(117.095, 70.160)`, `(136.305, 70.160)`, `(126.700, 89.260)`) with **$1.60\text{ mm}$ deep captive M3 hex sockets** ($5.80\text{ mm}$ across flats, $Y = 141.00 \dots 142.60\text{ mm}$) backed by a $1.70\text{ mm}$ solid clamp web ($\varnothing 3.30\text{ mm}$ bore) and $1.80\text{ mm}$ deep $\varnothing 6.20\text{ mm}$ rear counterbores ($Y = 144.30 \dots 146.10\text{ mm}$) for sub-flush rear **M3x8mm BHCS or FHCS** screws. Drops the $\sim 3.0\text{ mm}$ acorn nut hex shoulder **$0.54\text{ mm}$ below** the $Y = 139.062\text{ mm}$ mating face so `[a]_toolhead` rests 100% flat on `carriage`, while maintaining $0.553\text{ mm}$ solid wall to the `(111.20/142.20, 73.02)` standoff bores.
+    - **Eliminated Upper Guide Binding (`Z = 123.71 mm`):**
+      - Replaced the stock 4th M5 bushing bore ($Y = 138.595\text{ mm}$) with a **$1.00\text{ mm}$ deep $\varnothing 7.40\text{ mm}$ front hex-shoulder recess** ($Y = 138.595 \dots 139.600\text{ mm}$, giving $+0.60\text{ mm}$ axial clearance past `[a]_toolhead`'s $Y = 139.00\text{ mm}$ upper acorn nut shoulder) feeding via a $0.45\text{ mm} \times 45^\circ$ funnel bevel into a **direct vertical Z-slotted dome guide** ($5.65\text{ mm}$ wide $\times 6.55\text{ mm}$ tall, $\pm 0.45\text{ mm}$ Z compliance). Removes Z over-constraint against the 3 lower nuts and **eliminates the 4th M5 bushing**.
+    - **Tightened 5.0 mm OD Heat-Set Insert Bores & Calibrated Gear Dowel / Bearing Bores:**
+      - Plugged all 7 non-acorn oversized $\varnothing 4.75\text{ mm}$ insert holes and re-cut every single one to **$\varnothing 4.50\text{ mm}$ ($R = 2.250\text{ mm}$)** with $0.45\text{ mm} \times 45^\circ$ entry chamfers (`0` leftover $\varnothing 4.75\text{ mm}$ bores).
+      - Enlarged the HGX gear dowel bore at $(117.43, 101.67\text{ mm})$ from $\varnothing 3.00\text{ mm}$ to **$\varnothing 3.18\text{ mm}$** with a $0.45\text{ mm} \times 45^\circ$ front lead-in chamfer, and enlarged both MR63/623 bearing bores at $(109.85, 112.87)$ and $(141.82, 125.03\text{ mm})$ from $\varnothing 6.10\text{ mm}$ to **$\varnothing 6.20\text{ mm}$**.
+    - **Fine Binary STL Tessellation:** Upgraded `export_stl` to clean B-Rep triangulations (`0.015 mm` linear / `0.10 rad` angular binary STL), eliminating the 5 `Y = 141.75 mm` open edges and rendering all bearing, dowel, hex, and insert bores dead-round.
+
 ---
 
 ## Fastener Bill of Materials (BOM) & Joint Mapping
 
 | Fastener | Location | Connects | Features & Access |
 | :--- | :--- | :--- | :--- |
+| **3x M3x8mm BHCS/FHCS + 3x M3 DIN 1587 Acorn Nuts** | $(117.10, 70.16)$, $(136.31, 70.16)$, $(126.70, 89.26)$ | Clamps the 3 kinematic M3 acorn nuts into `carriage` | Sub-flush $\varnothing 6.2\text{ mm}$ rear counterbores pull hex shoulders flat into $1.60\text{ mm}$ deep captive-hex front pockets (upper 4th M5 bushing omitted) |
+| **7x M3x5x4mm Heat-Set Inserts (5.0mm OD)** | Front/rear `carriage` boss locations (`(141.42, 89.57)`, `(134.57, 116.53)`, gear plate & latch perimeter) | Mounts `gear_plate`, `latch_plate`, `[a]_latch`, and right `duct_extension` | Calibrated **$\varnothing 4.50\text{ mm}$** pockets with $0.45\text{ mm}$ entry chamfers |
 | **2x M3x16mm SHCS** | $X = 111.20, 142.20$, $Z = 73.02$ | `carriage` + `carriage_base` $\to$ `siboorCNC` Upper Standoffs ($Y = 155.00$) | $\varnothing 6.2\text{ mm}$ front counterbores on `carriage`, straight-in hex driver access |
 | **2x M3x25mm SHCS** | $X = 121.45, 131.95$, $Z = 39.05$ | `carriage` + `[a]_duct` + `led_mount` + `carriage_base` $\to$ `siboorCNC` Lower Plate ($Y = 165.10$) | Front $\varnothing 6.2\text{ mm}$ counterbores on `carriage` tongue, clamps all 4 parts directly into `siboorCNC` |
 | **1x M3x45mm SHCS** | $X = 141.42, Z = 89.57$ (Right) | `5015_adapter` $\to$ `duct_extension` $\to$ `carriage_base` $\to$ `carriage` | Flies above `siboorCNC` ($Z_{\text{max}} = 86.57$); through-hole in `duct_extension`/`carriage_base`, M3 heat-set insert in `carriage` |
