@@ -259,17 +259,89 @@ def _make_stadium_y(x: float, z1: float, z2: float, y1: float, y2: float, r: flo
     return fuse_shapes([c1, c2, mid])
 
 
+def _make_right_wire_raceway(
+    x_attach: float,
+    x_chan_in: float,
+    x_chan_out: float,
+    x_outer: float,
+    y_front: float,
+    y_rear: float,
+    z_bot: float,
+    z_top: float,
+    tie_zs: tuple[float, ...],
+    tab_zs: tuple[float, ...],
+    y_floor_thick: float = 1.60,
+    tie_h: float = 1.80,
+    tie_bar_h: float = 1.10,
+    tie_w: float = 3.40,
+    tab_len: float = 4.50,
+    tab_lip: float = 0.85,
+) -> tuple[TopoDS_Shape, list[TopoDS_Shape], list[TopoDS_Shape]]:
+    """Builds a support-free external +Y-facing right-side wire raceway with zip-tie loops and 45-deg snap tabs.
+
+    Returns `(body_solid, cut_solids, post_cut_tab_solids)` so the raceway body fuses into `cbase_solid`,
+    `cut_solids` (trough + zip-tie pass-throughs) cut cleanly in `cbase_cuts`, and `post_cut_tab_solids`
+    fuse after cutting so the snap-in retention lips remain intact.
+    """
+    body = make_box(x_attach, y_front, z_bot, x_outer, y_rear, z_top)
+    y_trough_bot = y_front + y_floor_thick + tie_h + tie_bar_h
+    cuts: list[TopoDS_Shape] = [
+        make_box(x_chan_in, y_trough_bot, z_bot - 0.50, x_chan_out, y_rear + 0.50, z_top + 0.50),
+    ]
+    for zt in tie_zs:
+        z1 = zt - 0.5 * tie_w
+        z2 = zt + 0.5 * tie_w
+        cuts.append(
+            make_box(
+                x_chan_in,
+                y_front + y_floor_thick,
+                z1,
+                x_outer + 0.50,
+                y_front + y_floor_thick + tie_h,
+                z2,
+            )
+        )
+        cuts.append(
+            make_box(
+                x_chan_in,
+                y_front + y_floor_thick,
+                z1,
+                x_chan_in + 1.40,
+                y_trough_bot + 0.50,
+                z2,
+            )
+        )
+    tabs: list[TopoDS_Shape] = []
+    for zt in tab_zs:
+        z1 = zt - 0.5 * tab_len
+        z2 = zt + 0.5 * tab_len
+        y_ramp_bot = y_rear - 0.90 - tab_lip - 0.20
+        tabs.append(
+            _make_prism_xy_z(
+                [
+                    (x_outer, y_rear),
+                    (x_chan_out - tab_lip, y_rear),
+                    (x_chan_out - tab_lip, y_rear - 0.90),
+                    (x_chan_out + 0.20, y_ramp_bot),
+                    (x_outer, y_ramp_bot),
+                ],
+                z1,
+                z2,
+            )
+        )
+    return body, cuts, tabs
+
+
 def build_led_mount(raw_ledm: TopoDS_Shape, dy: float, dz: float) -> TopoDS_Shape:
     """Modifies stock led_mount:
     - Shifts by (dy, dz) = (-14.0 mm, +8.0 mm).
     - Plugs old mounting holes at X=119.55, 133.85, Z=38.47 strictly within [148.05, 152.15].
     - Adds full-depth cylindrical standoff bosses at X=121.45, 131.95 mm, Z=39.05 mm (Y=148.10..155.50 mm)
       and cuts concentric M3 clearance holes (dia 3.4 mm).
-    - Preserves full stock angled bottom cup (Z_min=22.28 mm, >10 mm clear of siboor_cartographer_mount)
-      so the lower NeoPixel PCB seat lip is intact.
-    - Adds dual cantilevered side flex-snap clips (3.40 mm wide fingers with 45-deg ramped inward barbs
-      locking a 10 mm round ~1.6 mm thick StealthBurner NeoPixel PCB at 9.10 mm clear snap width)
-      plus a 4.60 mm rear-top wire exit notch in the cup rim.
+    - Replaces fragile slotted flex fingers with a solid 360-deg reinforced hoop (R_out=7.30 mm, 2.15 mm
+      wall) shaved flush to the flat Y=148.10 mm build-plate face, calibrated dia 10.30 mm seat for a
+      10 mm round ~1.6 mm NeoPixel PCB, continuous 0.30 mm chamfered rear snap-retention lip (dia 9.70 mm
+      throat), and rear-only 4.80 mm wire exit notch (v >= 120.80 mm).
     """
     ledm_sh = translate_shape(raw_ledm, 0, dy, dz)
 
@@ -281,40 +353,38 @@ def build_led_mount(raw_ledm: TopoDS_Shape, dy: float, dz: float) -> TopoDS_Shap
     # Concentric full-depth standoff bosses (R=3.25 mm, Y=148.10..155.50 mm)
     standoff_l = make_cyl_y(121.45, 39.05, 148.10, 155.50, 3.25)
     standoff_r = make_cyl_y(131.95, 39.05, 148.10, 155.50, 3.25)
-    ledm_bossed = fuse_shapes([ledm_plugged, standoff_l, standoff_r])
 
-    # Build dual inward snap-retention barbs on the angled side walls (local u in [98.18, 101.58])
+    # Outer solid 2.15 mm reinforcement hoop around NeoPixel cup in local -40 deg frame
+    # Pre-trim to Y >= 148.15 mm before fusing so it avoids any coplanar pinch at the stock Y=148.10 face
     tr_to_world = _tilted_trsf_led(-40.0)
-    barb_l_loc = _make_prism_xv_u(
-        [(121.10, 120.33), (122.15, 120.33), (122.15, 120.93), (121.50, 121.73), (121.10, 121.73)],
-        98.18,
-        101.58,
+    collar_loc = make_cyl_z(126.70, 99.88, 117.93, 123.60, 7.30)
+    collar_world = cut_shapes(
+        BRepBuilderAPI_Transform(collar_loc, tr_to_world, True).Shape(),
+        [make_box(110.0, 130.0, 10.0, 145.0, 148.15, 50.0)],
     )
-    barb_r_loc = _make_prism_xv_u(
-        [(132.30, 120.33), (131.25, 120.33), (131.25, 120.93), (131.90, 121.73), (132.30, 121.73)],
-        98.18,
-        101.58,
-    )
-    barb_l = BRepBuilderAPI_Transform(barb_l_loc, tr_to_world, True).Shape()
-    barb_r = BRepBuilderAPI_Transform(barb_r_loc, tr_to_world, True).Shape()
-    ledm_with_barbs = fuse_shapes([ledm_bossed, barb_l, barb_r])
+    ledm_bossed = fuse_shapes([ledm_plugged, standoff_l, standoff_r, collar_world])
 
     # Relocated M3 mounting clearance holes at (121.45, 39.05) and (131.95, 39.05)
     cut_hl = make_cyl_y(121.45, 39.05, 145.0, 156.0, 1.70)
     cut_hr = make_cyl_y(131.95, 39.05, 145.0, 156.0, 1.70)
 
-    # 4 flex-relief slits (0.85 mm wide in u, v=119.10..125.50) creating cantilevered spring fingers
-    slit_boxes_loc = [
-        make_box(119.50, 97.33, 119.10, 122.30, 98.18, 125.50),
-        make_box(119.50, 101.58, 119.10, 122.30, 102.43, 125.50),
-        make_box(131.10, 97.33, 119.10, 133.90, 98.18, 125.50),
-        make_box(131.10, 101.58, 119.10, 133.90, 102.43, 125.50),
-        # Rear-top wire-exit relief notch (4.60 mm wide centered on X=126.70 mm)
-        make_box(124.40, 93.00, 120.40, 129.00, 95.30, 125.50),
+    # Calibrated dia 10.30 mm PCB seat + continuous 0.30 mm chamfered rear snap-retention lip + rear wire notch
+    pocket_cuts_loc = [
+        make_cyl_z(126.70, 99.88, 119.10, 120.85, 5.15),
+        BRepPrimAPI_MakeCone(
+            gp_Ax2(gp_Pnt(126.70, 99.88, 120.85), gp_Dir(0, 0, 1)), 5.15, 4.85, 0.30
+        ).Shape(),
+        make_cyl_z(126.70, 99.88, 121.15, 121.55, 4.85),
+        BRepPrimAPI_MakeCone(
+            gp_Ax2(gp_Pnt(126.70, 99.88, 121.55), gp_Dir(0, 0, 1)), 4.85, 5.75, 0.90
+        ).Shape(),
+        make_cyl_z(126.70, 99.88, 122.45, 125.50, 5.75),
+        # Rear-top wire-exit relief notch ONLY (4.80 mm wide, v >= 120.80 mm, zero side slits)
+        make_box(124.30, 91.50, 120.80, 129.10, 95.50, 125.50),
     ]
-    slits_world = [BRepBuilderAPI_Transform(b, tr_to_world, True).Shape() for b in slit_boxes_loc]
+    pocket_cuts_world = [BRepBuilderAPI_Transform(c, tr_to_world, True).Shape() for c in pocket_cuts_loc]
 
-    return cut_shapes(ledm_with_barbs, [cut_hl, cut_hr, *slits_world])
+    return cut_shapes(ledm_bossed, [cut_hl, cut_hr, *pocket_cuts_world])
 
 
 def build_shifted_duct_extension(
@@ -1015,10 +1085,24 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
     low_boss_l = make_box(118.00, 155.50, 35.50, 124.90, 165.10, 42.60)
     low_boss_r = make_box(128.50, 155.50, 35.50, 135.40, 165.10, 42.60)
 
+    # Right-side external +Y-facing wire raceway (Z=53.00..88.50, X=149.40..154.80) for LED + X-endstop wires:
+    race_va_body, race_va_cuts, race_va_tabs = _make_right_wire_raceway(
+        x_attach=149.40,
+        x_chan_in=150.60,
+        x_chan_out=153.60,
+        x_outer=154.80,
+        y_front=front_y,
+        y_rear=base_rear_y,
+        z_bot=53.00,
+        z_top=88.50,
+        tie_zs=(56.50, 71.00, 84.50),
+        tab_zs=(63.75, 77.75),
+    )
+
     cbase_solid = fuse_shapes([
         upper_cbase, plug_l, plug_r, boss_l_fr, boss_l_ramp, boss_l_rear, boss_gp_fr,
         lower_core, col_l, col_r, low_rib_l, low_rib_r,
-        rear_web_low, low_boss_l, low_boss_r,
+        rear_web_low, low_boss_l, low_boss_r, race_va_body,
     ])
 
     r_ins = 2.25     # Calibrated snug M3x5mm OD heat-set insert bore (dia 4.50 mm)
@@ -1078,6 +1162,11 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
         make_box(138.50, 160.50, 40.00, 150.50, 166.00, 72.00),
         # N. Pocket for led_mount central bridge clearance (X in [122.5, 130.9], Y in [155.0, 156.4]):
         make_box(122.50, 145.00, 35.00, 130.90, 156.40, 42.50),
+        # N2. Lower horizontal LED crossover channel behind air duct (1.70 mm behind Y=154.30) + lower-right zip-tie slot:
+        make_box(123.50, 156.00, 42.70, 150.50, 159.50, 46.30),
+        make_box(142.00, 155.50, 47.30, 145.60, 161.00, 49.10),
+        # N3. Right-side wire raceway trough & zip-tie loops:
+        *race_va_cuts,
         # O. NEMA 14 pancake motor cuts protecting both split left-side v37 inserts:
         cut_mot,
         # P. NEMA 14 pancake motor lower-left ear relief cut (expanded for rotation clearance):
@@ -1097,10 +1186,12 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
             make_box(121.25, 148.85, aduct_top_z - 3.00, 132.15, 152.75, aduct_top_z + 2.50),
         ],
     )
-    f_cbase = BRepAlgoAPI_Fuse(cbase_body, spig_step_a)
-    f_cbase.SetFuzzyValue(1e-3)
-    f_cbase.Build()
-    cbase_mod = f_cbase.Shape()
+    cbase_mod = cbase_body
+    for feat in [spig_step_a, *race_va_tabs]:
+        f_cbase = BRepAlgoAPI_Fuse(cbase_mod, feat)
+        f_cbase.SetFuzzyValue(1e-3)
+        f_cbase.Build()
+        cbase_mod = f_cbase.Shape()
 
     # --- 2. Flat-Backed ABS-Printable `carriage` & `carriage_side_grip` (v37 baseline) ---
     carr_mod, carr_side_grip = build_lineux_carriage_pair(
@@ -1377,11 +1468,46 @@ def build_variant_chariot_parts(carriage_meta: dict, chariot_meta: dict) -> dict
     skirt_l = make_box(101.80, front_y, leg_bot_z, 105.90, base_rear_y, 58.60)
     skirt_r = make_box(147.50, front_y, leg_bot_z, 151.60, base_rear_y, 58.60)
 
+    # Right-side wire management for LED + Chariot Omron D2F X-endstop:
+    # 1) Upper raceway (grounded on Y=front_y build plate, Z=58.60..93.50, in front of [a]_belt_clip)
+    race_vb_up_body, race_vb_up_cuts, race_vb_up_tabs = _make_right_wire_raceway(
+        x_attach=149.40,
+        x_chan_in=151.00,
+        x_chan_out=154.20,
+        x_outer=155.40,
+        y_front=front_y,
+        y_rear=base_rear_y,
+        z_bot=58.60,
+        z_top=93.50,
+        tie_zs=(67.00, 82.00),
+        tab_zs=(74.50, 89.00),
+    )
+    # 2) Lower-right Omron D2F X-endstop + LED junction anchor (below [a]_belt_clip Zmin=48.12)
+    race_vb_low_body, race_vb_low_cuts, _ = _make_right_wire_raceway(
+        x_attach=149.20,
+        x_chan_in=151.00,
+        x_chan_out=154.20,
+        x_outer=155.40,
+        y_front=base_rear_y,
+        y_rear=chariot_y,
+        z_bot=41.00,
+        z_top=47.80,
+        tie_zs=(44.40,),
+        tab_zs=(),
+        y_floor_thick=1.20,
+        tie_h=1.50,
+        tie_bar_h=0.90,
+        tie_w=3.40,
+    )
+    # 3) Mid-height belt-safe wire guide bridge (X >= 152.30 clears M3-Washer__1 & belt_clip; Y=157.6..160.2 clears belts & a_duct BHCS)
+    bridge_vb_body = make_box(152.30, 157.60, 47.60, 155.80, 160.20, 58.80)
+
     cbase_solid = fuse_shapes([
         fp_trimmed, fp_ctr_fill,
         cw2_pad_l, cw2_pad_r, cw2_bridge, led_bridge,
         upper_cbase, plug_l, plug_r, boss_l_fr, boss_l_ramp, boss_l_rear, boss_gp_fr,
         lower_core, skirt_l, skirt_r,
+        race_vb_up_body, race_vb_low_body, bridge_vb_body,
     ])
 
     r_ins = 2.25
@@ -1445,6 +1571,13 @@ def build_variant_chariot_parts(carriage_meta: dict, chariot_meta: dict) -> dict
         ).Shape(),
         # Relief pocket for led_mount central bridge (0.90 mm deep)
         make_box(122.50, base_rear_y - 0.50, 40.50, 130.90, base_rear_y + 0.90, 48.00),
+        # Lower horizontal LED crossover channel (Z=40.30..43.50, keeps 1.18 mm above Z=36.02 M3x16 CB)
+        make_box(136.50, base_rear_y, 40.30, 151.50, 161.20, 43.50),
+        # Mid-height belt-safe wire guide channel (recessed +Y facing, 1.00 mm outer lip at X=154.8..155.8)
+        make_box(152.30, 158.60, 47.60, 154.80, 160.60, 58.80),
+        # Upper and lower-right raceway troughs & zip-tie loops
+        *race_vb_up_cuts,
+        *race_vb_low_cuts,
         # NEMA 14 motor rotation relief + lower-left ear cut
         cut_mot,
         make_box(98.00, front_y - 1.0, 88.00 + (dz - VARIANT_A_DZ), 108.50, base_rear_y + 1.0, 103.00 + (dz - VARIANT_A_DZ)),
@@ -1463,10 +1596,12 @@ def build_variant_chariot_parts(carriage_meta: dict, chariot_meta: dict) -> dict
             make_box(121.25, front_y + 2.75, aduct_top_z - 3.00, 132.15, front_y + 6.65, aduct_top_z + 2.50),
         ],
     )
-    f_cbase = BRepAlgoAPI_Fuse(cbase_body, spig_step)
-    f_cbase.SetFuzzyValue(1e-3)
-    f_cbase.Build()
-    cbase_mod = f_cbase.Shape()
+    cbase_mod = cbase_body
+    for feat in [spig_step, *race_vb_up_tabs]:
+        f_cbase = BRepAlgoAPI_Fuse(cbase_mod, feat)
+        f_cbase.SetFuzzyValue(1e-3)
+        f_cbase.Build()
+        cbase_mod = f_cbase.Shape()
 
     # --- 2. Chariot-aligned `carriage` & `carriage_side_grip` ---
     d_y_va = dy - VARIANT_A_DY  # +2.50 mm

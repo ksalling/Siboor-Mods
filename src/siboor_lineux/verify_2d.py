@@ -490,8 +490,8 @@ def render_carriage_sidegrip_led_2d(out_dir: str):
             if len(pts) >= 2:
                 draw.line(pts, fill=col, width=w)
 
-    # Panel 4: LED Mount (Top: YZ Centerline X=126.70, Bot: Tilted Snap-Clip Pocket u=99.88)
-    draw.text((1490, 14), "4. led_mount: Restored Cup + Dual Snap Clips (9.10mm Throat)", fill=(240, 242, 250))
+    # Panel 4: LED Mount (Top: YZ Centerline X=126.70, Bot: Tilted Solid Cup u=99.88)
+    draw.text((1490, 14), "4. led_mount: Reinforced 2.15mm Cup + 0.30mm Snap Lip", fill=(240, 242, 250))
     def p4a_xy(y, z):
         sc = 11.5
         return (int(1510 + (y - 144.0) * sc), int(500 - (z - 8.0) * sc))
@@ -515,9 +515,9 @@ def render_carriage_sidegrip_led_2d(out_dir: str):
         sc = 23.0
         return (int(1515 + (x - 118.5) * sc), int(960 - (v - 116.5) * sc))
 
-    draw.text((1500, 560), "Bot: Tilted Cup Section (u=99.88mm) - Barbs & 10mm PCB Zone", fill=(215, 222, 240))
-    # Draw nominal 10mm x 1.6mm NeoPixel PCB outline in cyan dashed
-    pcb_rect = [p4b_xv(121.70, 118.53), p4b_xv(131.70, 118.53), p4b_xv(131.70, 120.13), p4b_xv(121.70, 120.13), p4b_xv(121.70, 118.53)]
+    draw.text((1500, 560), "Bot: Tilted Cup Section (u=99.88mm) - Solid Hoop & 10mm PCB", fill=(215, 222, 240))
+    # Draw nominal 10mm x 1.6mm NeoPixel PCB outline in cyan dashed at v=[119.10, 120.70]
+    pcb_rect = [p4b_xv(121.70, 119.10), p4b_xv(131.70, 119.10), p4b_xv(131.70, 120.70), p4b_xv(121.70, 120.70), p4b_xv(121.70, 119.10)]
     _draw_dashed_polyline(draw, pcb_rect, (0, 230, 245), width=2, dash=4.0, gap=3.0)
     exp = TopExp_Explorer(sec_u.Shape(), TopAbs_EDGE)
     while exp.More():
@@ -537,7 +537,7 @@ def render_carriage_sidegrip_led_2d(out_dir: str):
         ("Stock v37 (dashed)", (130, 135, 150)),
         ("[a]_toolhead", (190, 120, 255)),
         ("[a]_rapidohf_mount", (255, 120, 80)),
-        ("led_mount (snap-clip)", (255, 140, 60)),
+        ("led_mount (reinforced)", (255, 140, 60)),
         ("10mm NeoPixel PCB", (0, 230, 245)),
     ]
     lx = 35

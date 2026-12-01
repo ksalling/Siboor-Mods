@@ -1,4 +1,4 @@
-# Siboor Lineux Mod — Voron Trident CNC & Voron Chariot Carriage Adaptation (Iteration 7.0: Voron Chariot Option B Integrated Front-Plate Replacement)
+# Siboor Lineux Mod — Voron Trident CNC & Voron Chariot Carriage Adaptation (Iteration 7.1: Solid Reinforced `led_mount` & Right-Side Wire Channels with Zip-Tie Loops)
 
 This repository contains the parametric CAD modifications (`STEP` and `STL`) to mount the **Lineux Hotswap Toolchanger Carriage** (`LineuxCarriage.step` & `LineuxTool.step`) onto either the stock **Siboor Voron Trident CNC Carriage** (`siboorCNC.step`, Variant A) or the **Voron Chariot X-Carriage** (`voron_chariot_assembly.step`, Variant B), both on an `MGN12H` linear rail block.
 
@@ -179,6 +179,21 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
     - **Key 2D Clearances Verified:** `a_duct` clears `[a]_belt_clip` by $+3.295\text{ mm}$ and `[a]_probe_mount_eddy_current` by $+17.759\text{ mm}$; `carriage_base` clears `led_mount` by $+0.200\text{ mm}$ and `carriage`/`carriage_side_grip` by $+0.440\text{ mm}$.
     - **Reused Parts from Iteration 6.4 (Variant A):** `[a]_duct`, `led_mount`, `[a]_latch`, and `5015_standoff_x2*` are pure $(0, +2.50, +5.50)$ rigid-body shifts of Iteration 6.4 Variant A geometry. **Upgrading from Iteration 6.4?** You only need to print **[`carriage_base.stl`](Variant_B_Voron_Chariot_11.5mm/STL/carriage_base.stl)**, **[`carriage_side_grip.stl`](Variant_B_Voron_Chariot_11.5mm/STL/carriage_side_grip.stl)** (or **[`carriage.stl`](Variant_B_Voron_Chariot_11.5mm/STL/carriage.stl)**), **[`duct_extension.stl`](Variant_B_Voron_Chariot_11.5mm/STL/duct_extension.stl)**, and **[`[a]_probe_mount_eddy_current.stl`](Variant_B_Voron_Chariot_11.5mm/STL/[a]_probe_mount_eddy_current.stl)** alongside the stock Voron Chariot printed parts (`main_carriage_mount`, `carriage_clamp_00i`, `[a]_belt_clip` x2).
 
+27. **Solid Reinforced `led_mount` & Right-Side Wire Channels with Built-In Zip-Tie Loops (Variants A & B) (Iteration 7.1):**
+    - **Solid 360° Reinforced NeoPixel Cup (`led_mount.step` / `led_mount.stl`):**
+      - Removed all 4 fragile flex-clip slits that caused splitting near the front bezel and replaced them with a continuous solid outer reinforcement hoop (`R_out = 7.30 mm`, `2.000..2.450 mm` ABS hoop wall thickness).
+      - Pre-trimmed `collar_world` to $Y \ge 148.15\text{ mm}$ before fusion (eliminating the coplanar front seam), yielding `solids=1`, `IsValid=True`, **`watertight=True`**, **`bad_edges=0`** (`2.49 MB` binary STL on both Variant A & Variant B).
+      - Features a calibrated $\varnothing 10.30\text{ mm}$ pocket (`v = 119.10..120.85`) for a $10\text{ mm}$ round StealthBurner NeoPixel PCB, continuous $0.30\text{ mm}$ chamfered rear snap-retention lip ($\varnothing 9.70\text{ mm}$ throat), and a single $4.80\text{ mm}$ rear-top wire-exit notch (`v >= 120.80`).
+    - **Variant A `carriage_base` Wire Management (`watertight=True`, `bad_edges=0`, `1.34 MB`):**
+      - **Right-Side `+Y`-Facing Wire Raceway ($Z = 53.00..88.50, X = 149.40..154.80$):** External C-channel (`150.60..153.60 mm`) with **3 built-in zip-tie loops** ($Z = 56.50, 71.00, 84.50$) and **2 45° support-free snap-in wire retention tabs** ($Z = 63.75, 77.75$). Clears `[a]_duct` (`+1.768 mm`), side M3 screw axis ($Z = 49.57, Y = 150.80$), `siboorCNC` (`+7.400 mm`), belt clamp (`+2.600 mm`), and `M3x6` (`+4.642 mm`).
+      - **Lower Horizontal LED Crossover Channel & Lower-Right Zip-Tie Slot:** $Z = 42.70..46.30, Y = 156.00..159.50$ channel sitting **$1.70\text{ mm}$ behind** the sealed vertical air duct (`4.0 mm` front / `5.4 mm` rear duct walls intact) plus lower-right zip-tie pass-through at $Z = 47.30..49.10$.
+    - **Variant B `carriage_base` Wire Management (`watertight=True`, `bad_edges=0`, `2.03 MB`):**
+      - **Upper Right-Side Wire Raceway ($Z = 58.60..93.50, X = 149.40..155.40$):** Grounded on $Y = 148.60\text{ mm}$ build plate with **2 built-in zip-tie loops** ($Z = 67.00, 82.00$) and **2 45° snap-in retention tabs** ($Z = 74.50, 89.00$).
+      - **Lower-Right Omron D2F X-Endstop + LED Junction Anchor ($Z = 41.00..47.80$):** 1 built-in zip-tie loop ($Z = 44.40$) directly below `[a]_belt_clip` ($Z_{\min} = 48.12$) and in front of `Omron_D2F_Microswitch_Body` (`+14.798 mm` clear).
+      - **Mid-Height Belt-Safe Vertical Wire Bridge ($Z = 47.80..58.60, X = 152.30..155.80, Y = 157.60..160.20$):** Connects the lower junction cleanly to the upper raceway strictly outboard and forward of all moving belts/hardware (`>= +1.168 mm` vs. `[a]_belt_clip`, `>= +0.311 mm` vs. `M3-Washer__1`, `+2.030 mm` vs. `belt_section`/`belt_section001`, and open access to `[a]_duct`'s side `M3x8-BHCS` at $Z = 55.07, Y = 153.30$).
+      - **Lower Horizontal LED Crossover Channel:** $Z = 40.30..43.50, Y = 158.00..161.20$ routing from behind `led_mount` into the $Z = 44.40$ junction while keeping solid wall above the $Z = 36.02$ `M3x16-SHCS` counterbore.
+    - **What to Reprint:** Print **[`led_mount.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/led_mount.stl)** and **[`carriage_base.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/carriage_base.stl)** for Variant A (or the corresponding **[`led_mount.stl`](Variant_B_Voron_Chariot_11.5mm/STL/led_mount.stl)** and **[`carriage_base.stl`](Variant_B_Voron_Chariot_11.5mm/STL/carriage_base.stl)** for Variant B).
+
 ---
 
 ## Fastener Bill of Materials (BOM) & Joint Mapping
@@ -214,7 +229,7 @@ Variant B uses the stock **Voron Chariot** fastener kit alongside the Lineux too
 | **`carriage`** | **Rear Face ($Y = 146.10\text{ mm}$)** | **N/A** | Flat-back print orientation with $+1.0\text{ mm}$ extended front bosses and magnet pockets. |
 | **`carriage_side_grip`** | **Rear Face ($Y = 146.10\text{ mm}$)** | **None** | Side-grip cheeks extrude straight upward ($-Y$) vertically from the build plate. |
 | **`duct_extension`** | **Rear Flange** | **None** | Stock $28.37\text{ mm}$ length with forward male sealing spigot. |
-| **`led_mount`** | **Front Face** | **None** | Full lower cup + dual side flex-snap clips for $10\text{ mm}$ round NeoPixel PCB; aligned $\varnothing 3.4\text{ mm}$ holes. |
+| **`led_mount`** | **Front Face** | **None** | Solid $2.00..2.45\text{ mm}$ reinforced cup ($0$ slits) + continuous $0.30\text{ mm}$ chamfered rear snap-retention lip for $10\text{ mm}$ round NeoPixel PCB; aligned $\varnothing 3.4\text{ mm}$ holes. |
 | **`siboor_cartographer_mount`** | **Top Face ($Z = 14.52\text{ mm}$)** (Variant A) | **N/A** | Simple bracket with counterbored vertical M3 holes. |
 | **`[a]_probe_mount_eddy_current`** | **Bottom Face ($Z = 16.96\text{ mm}$)** (Variant B) | **N/A** | Raised $+5.50\text{ mm}$ Chariot eddy-current mount with calibrated $\varnothing 4.50\text{ mm}$ insert pockets. |
 | **`[a]_latch`** | **Side Face ($Y = 140.50\text{ mm}$)** | **None** | Flat side face on build plate. Horizontal channels print cleanly. |
