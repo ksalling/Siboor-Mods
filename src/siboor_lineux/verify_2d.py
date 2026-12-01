@@ -21,8 +21,11 @@ from src.siboor_lineux.analyze_2d import (
     translate_shape,
 )
 from src.siboor_lineux.generator import (
+    CHARIOT_9MM_DY,
+    CHARIOT_9MM_DZ,
     CHARIOT_DY,
     CHARIOT_DZ,
+    CHARIOT_TO_LINEUX_VEC,
     VARIANT_A_DY,
     VARIANT_A_DZ,
     VARIANT_B_DY,
@@ -235,6 +238,7 @@ def render_variant_comparison(out_dir: str):
     render_duct_nozzle_alignment_2d(out_dir)
     render_carriage_sidegrip_led_2d(out_dir)
     render_chariot_option_b_2d(out_dir)
+    render_chariot_9mm_universal_2d(out_dir)
 
 
 def render_duct_nozzle_alignment_2d(out_dir: str):
@@ -694,6 +698,156 @@ def render_chariot_option_b_2d(out_dir: str):
         lx += 225
 
     out_path = os.path.join(out_dir, "siboor_lineux_chariot_option_b_2d.png")
+    img.save(out_path)
+    print(f"Saved {out_path}")
+
+
+def render_chariot_9mm_universal_2d(out_dir: str):
+    """Renders 3-panel 2D cross-section verification for Variant_C_Chariot_9mm_Universal_14.5mm."""
+    with open(f"{CACHE_DIR}/carriage_meta.json", "r", encoding="utf-8") as f:
+        carriage_meta = json.load(f)
+    with open(f"{CACHE_DIR}/chariot_meta.json", "r", encoding="utf-8") as f:
+        chariot_meta = json.load(f)
+    with open(f"{CACHE_DIR}/tool_meta.json", "r", encoding="utf-8") as f:
+        tool_meta = json.load(f)
+
+    dy, dz = CHARIOT_9MM_DY, CHARIOT_9MM_DZ
+    gen_dir = f"{CACHE_DIR}/generated"
+    db_gen_dir = "cache/chariot_dragon_burner/generated"
+    pfx = "Variant_C_Chariot_9mm_Universal_14.5mm"
+
+    vc_fp = load_brep(f"{gen_dir}/{pfx}_front_plate_universal_9mm.brep")
+    vc_cbase = load_brep(f"{gen_dir}/{pfx}_carriage_base.brep")
+    vc_sg = load_brep(f"{gen_dir}/{pfx}_carriage_side_grip.brep")
+    vc_aduct = load_brep(f"{gen_dir}/{pfx}_a_duct.brep")
+    vc_dext = load_brep(f"{gen_dir}/{pfx}_duct_extension.brep")
+    vc_led = load_brep(f"{gen_dir}/{pfx}_led_mount.brep")
+
+    mcm9 = translate_shape(load_brep(f"{db_gen_dir}/main_carriage_mount_9mm_db.brep"), *CHARIOT_TO_LINEUX_VEC)
+    clamp = translate_shape(load_brep(f"{db_gen_dir}/carriage_clamp_04i_db.brep"), *CHARIOT_TO_LINEUX_VEC)
+    bc_r = translate_shape(load_brep(f"{db_gen_dir}/belt_clip_9mm_r.brep"), *CHARIOT_TO_LINEUX_VEC)
+    bc_l = translate_shape(load_brep(f"{db_gen_dir}/belt_clip_9mm_l.brep"), *CHARIOT_TO_LINEUX_VEC)
+    pm_db = translate_shape(load_brep(f"{db_gen_dir}/probe_mount_cartographer_db.brep"), *CHARIOT_TO_LINEUX_VEC)
+    beacon_coil = translate_shape(load_brep(chariot_meta["BeaconG_LP"]["brep"]), 0, 0, 5.00)
+    beacon_pcb = translate_shape(load_brep(chariot_meta["BeaconG_LP003"]["brep"]), 0, 0, 5.00)
+    mgn = load_brep(carriage_meta["mgn 12h"]["brep"])
+    ext2020 = load_brep(carriage_meta["2020 Extrusion"]["brep"])
+    nema = translate_shape(load_brep(carriage_meta["Nema 14 Stepper"]["brep"]), 0, dy, dz)
+    fan_adp = translate_shape(load_brep(carriage_meta["5015_adapter_10mm_ziptie"]["brep"]), 0, dy, dz)
+    tool = translate_shape(load_brep(tool_meta["[a]_toolhead"]["brep"]), 0, dy, dz)
+
+    W, H = 1920, 1140
+    img = Image.new("RGB", (W, H), (16, 18, 24))
+    draw = ImageDraw.Draw(img)
+
+    # Panel 1: Centerline YZ (X = 126.70 mm)
+    def p1_yz(y, z):
+        sc = 6.2
+        return (int(55 + (y - 110.0) * sc), int(H - 85 - (z - 5.0) * sc))
+
+    draw.text((40, 14), "1. Chariot 9mm Universal Centerline (X=126.70): front_plate_universal_9mm + Bolt-On Lineux", fill=(240, 242, 250))
+    for yg in range(115, 206, 10):
+        a, b = p1_yz(yg, 6), p1_yz(yg, 155)
+        draw.line([a, b], fill=(28, 32, 42), width=1)
+        draw.text((a[0] - 12, H - 72), f"Y={yg}", fill=(120, 130, 150))
+    for zg in range(10, 156, 10):
+        a, b = p1_yz(112, zg), p1_yz(204, zg)
+        draw.line([a, b], fill=(28, 32, 42), width=1)
+        draw.text((12, a[1] - 6), f"Z={zg}", fill=(120, 130, 150))
+
+    p1_parts = [
+        (ext2020, (110, 118, 132), 1),
+        (mgn, (150, 158, 175), 2),
+        (mcm9, (255, 80, 95), 2),
+        (clamp, (255, 130, 80), 2),
+        (nema, (150, 170, 210), 2),
+        (fan_adp, (140, 195, 160), 2),
+        (vc_fp, (50, 205, 145), 3),
+        (vc_cbase, (60, 170, 255), 3),
+        (vc_sg, (70, 220, 120), 2),
+        (vc_aduct, (255, 200, 30), 2),
+        (vc_dext, (0, 230, 230), 2),
+        (vc_led, (255, 140, 60), 2),
+        (pm_db, (255, 110, 220), 2),
+        (beacon_coil, (80, 255, 160), 2),
+        (beacon_pcb, (120, 230, 180), 2),
+        (tool, (190, 120, 255), 2),
+    ]
+    for sh, col, w in p1_parts:
+        for seg in section_wires_2d(sh, "X", 126.70):
+            pts = [p1_yz(y, z) for y, z in seg]
+            if len(pts) >= 2:
+                draw.line(pts, fill=col, width=w)
+
+    # Panel 2: Horizontal XY Stack (Z=78.02, 64.26, 57.82, 44.05, 35.02 mm)
+    z_rows = [
+        ("Z=78.02 mm (Upper Standoffs + Wire Raceway)", 78.02, 215),
+        ("Z=64.26 mm (DB Inserts + Bolt-On M3x10 + Duct)", 64.26, 425),
+        ("Z=57.82 mm (9mm Belt Clips + Sealed Duct)", 57.82, 635),
+        ("Z=44.05 mm (LED Inserts + M3x5x4)", 44.05, 845),
+        ("Z=35.02 mm (Lower Chariot M3x16 + LED Arch)", 35.02, 1055),
+    ]
+    draw.text((710, 14), "2. Horizontal XY Sections (Belt Clips, DB Inserts, Sealed Duct & Wire Raceway)", fill=(240, 242, 250))
+    for rlbl, zv, yb in z_rows:
+        def p2_xy(x, y):
+            sc = 3.6
+            return (int(735 + (x - 95.0) * sc), int(yb - (186.0 - y) * sc))
+
+        draw.text((710, yb - 172), rlbl, fill=(215, 222, 240))
+        for sh, col, w in [
+            (mgn, (150, 158, 175), 2),
+            (mcm9, (255, 80, 95), 2),
+            (clamp, (255, 130, 80), 2),
+            (bc_l, (255, 95, 180), 2),
+            (bc_r, (255, 95, 180), 2),
+            (vc_fp, (50, 205, 145), 3),
+            (vc_cbase, (60, 170, 255), 3),
+            (vc_sg, (70, 220, 120), 2),
+            (vc_aduct, (255, 200, 30), 2),
+            (vc_led, (255, 140, 60), 2),
+        ]:
+            for seg in section_wires_2d(sh, "Z", zv):
+                pts = [p2_xy(x, y) for x, y in seg]
+                if len(pts) >= 2:
+                    draw.line(pts, fill=col, width=w)
+
+    # Panel 3: Front XZ Section at Y=158.0 mm (front_plate_universal_9mm Dual Pattern + Arch + Drop-In U-Slot)
+    def p3_xz(x, z):
+        sc = 7.4
+        return (int(1245 + (x - 96.0) * sc), int(H - 85 - (z - 5.0) * sc))
+
+    draw.text((1240, 14), "3. Front Plate XZ (Y=158.0): Dual Hole Pattern, LED Arch, M3x12 Drop-In Slot & Stepper", fill=(240, 242, 250))
+    for sh, col, w in [
+        (vc_fp, (50, 205, 145), 3),
+        (bc_l, (255, 95, 180), 2),
+        (bc_r, (255, 95, 180), 2),
+        (pm_db, (255, 110, 220), 2),
+        (beacon_coil, (80, 255, 160), 2),
+        (nema, (150, 170, 210), 2),
+        (vc_dext, (0, 230, 230), 2),
+    ]:
+        for seg in section_wires_2d(sh, "Y", 158.0):
+            pts = [p3_xz(x, z) for x, z in seg]
+            if len(pts) >= 2:
+                draw.line(pts, fill=col, width=w)
+
+    legend = [
+        ("front_plate_universal_9mm", (50, 205, 145)),
+        ("carriage_base (bolt-on)", (60, 170, 255)),
+        ("mcm_9mm_db", (255, 80, 95)),
+        ("belt_clips_9mm", (255, 95, 180)),
+        ("carriage_side_grip", (70, 220, 120)),
+        ("[a]_duct", (255, 200, 30)),
+        ("duct_extension", (0, 230, 230)),
+        ("Cartographer (+5.0)", (80, 255, 160)),
+    ]
+    lx = 35
+    for lname, lcol in legend:
+        draw.rectangle([lx, H - 35, lx + 16, H - 19], fill=lcol)
+        draw.text((lx + 22, H - 35), lname, fill=(225, 230, 240))
+        lx += 230
+
+    out_path = os.path.join(out_dir, "siboor_lineux_chariot_9mm_universal_2d.png")
     img.save(out_path)
     print(f"Saved {out_path}")
 

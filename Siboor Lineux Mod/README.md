@@ -1,4 +1,4 @@
-# Siboor Lineux Mod — Voron Trident CNC & Voron Chariot Carriage Adaptation (Iteration 7.1: Solid Reinforced `led_mount` & Right-Side Wire Channels with Zip-Tie Loops)
+# Siboor Lineux Mod — Voron Trident CNC & Voron Chariot Carriage Adaptation (Iteration 7.2: Universal 9 mm Chariot Front Plate & Bolt-On Lineux Adapter)
 
 This repository contains the parametric CAD modifications (`STEP` and `STL`) to mount the **Lineux Hotswap Toolchanger Carriage** (`LineuxCarriage.step` & `LineuxTool.step`) onto either the stock **Siboor Voron Trident CNC Carriage** (`siboorCNC.step`, Variant A) or the **Voron Chariot X-Carriage** (`voron_chariot_assembly.step`, Variant B), both on an `MGN12H` linear rail block.
 
@@ -194,6 +194,17 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
       - **Lower Horizontal LED Crossover Channel:** $Z = 40.30..43.50, Y = 158.00..161.20$ routing from behind `led_mount` into the $Z = 44.40$ junction while keeping solid wall above the $Z = 36.02$ `M3x16-SHCS` counterbore.
     - **What to Reprint:** Print **[`led_mount.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/led_mount.stl)** and **[`carriage_base.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/carriage_base.stl)** for Variant A (or the corresponding **[`led_mount.stl`](Variant_B_Voron_Chariot_11.5mm/STL/led_mount.stl)** and **[`carriage_base.stl`](Variant_B_Voron_Chariot_11.5mm/STL/carriage_base.stl)** for Variant B).
 
+28. **Universal 9 mm Voron Chariot Front Plate & Bolt-On Lineux Adapter (`Variant_C_Chariot_9mm_Universal_14.5mm`, $\Delta Y = -14.5\text{ mm}, \Delta Z = +13.0\text{ mm}$) (Iteration 7.2):**
+    - **Single Shared Front Plate (`front_plate_universal_9mm.step` / `.stl`):** Stays permanently bolted to `main_carriage_mount_9mm_db` (Siboor Trident AWD `9 mm` belts, `[a]_belt_clip_9mm_x2`, `carriage_clamp_04i_db`, and `[a]_probe_mount_cartographer_db`) and mounts **either**:
+      1. **Dragon Burner v8 + Orbiter v2 + EBB36** directly using its full 5-point mount (`DB_MainBody +21.000 mm`, `Duct_Left +6.209 mm`, `Duct_Right +0.100 mm`, `Orbiter2_Mount +0.194 mm`, `RapidoHF_Mount +0.032 mm`, `belt_clip_9mm_r +0.552 mm`, `probe_mount_db +0.520 mm`), OR
+      2. **Lineux Hotswap v37** via a thin $9.40\text{ mm}$ flat-front bolt-on **`carriage_base`** (`1.41 MB`, `watertight=True`, `bad_edges=0`) using $2\times\text{ M3}\times 10\text{ SHCS}$ into `front_plate_universal_9mm`'s Dragon Burner inserts (`X = 114.20 / 139.20, Z = 64.26`) — without unbolting the front plate or touching the `9 mm` belts!
+    - **Universal Modifications on `front_plate_universal_9mm` (`watertight=True`, `bad_edges=0`):**
+      - Bottom-center $16.2 \times 6.5\text{ mm}$ arch recess (`Chariot X = ±8.10, Z = 10.00..19.80`) clears reinforced `led_mount` (`+0.010 mm`).
+      - $2\times$ Lower Lineux $\varnothing 4.50\text{ mm}$ (`M3×5×4`) inserts (`Chariot X = ±5.25, Z = 24.09`).
+      - Top-entry drop-in U-slot (`X = 0.0, Z = 54.40..58.50`) so Dragon Burner's central `M3×12` screw lifts out tool-free when swapping to Lineux.
+    - **Zero Probe Swap & Maximum Part Reuse:** Unmodified `[a]_probe_mount_cartographer_db` places Cartographer V3's coil at $Z = 12.16\text{ mm}$, giving an exact **$+2.30\text{ mm}$** coil-to-nozzle gap above Lineux's Rapido HF nozzle tip ($Z = 9.86\text{ mm}$ at $\Delta Z = +13.0\text{ mm}$) and $+22.134\text{ mm}$ clearance to `[a]_duct`. Rigidly shifts Iteration 6.4/7.1 Variant A `carriage_side_grip`/`carriage`, `[a]_duct`, `led_mount`, `[a]_latch`, and `5015_standoff_x2*` by `(0, -0.50, +5.00)` alongside a right-side wire raceway (`Z = 58.00..93.00`, 3 zip-tie loops + 2 45° snap tabs) and NEMA 14 backlash clearance ($\ge +0.952\text{ mm}$ across `-2.1°..+2.1°`, `5015_adapter` vs `mcm_9mm_db +6.494 mm`).
+    - **What to Print:** Only **[`front_plate_universal_9mm.stl`](Variant_C_Chariot_9mm_Universal_14.5mm/STL/front_plate_universal_9mm.stl)** and Variant C **[`carriage_base.stl`](Variant_C_Chariot_9mm_Universal_14.5mm/STL/carriage_base.stl)** if reusing your Iteration 6.4/7.1 Lineux prints and `9 mm` Chariot frame.
+
 ---
 
 ## Fastener Bill of Materials (BOM) & Joint Mapping
@@ -243,6 +254,7 @@ Variant B uses the stock **Voron Chariot** fastener kit alongside the Lineux too
 Siboor Lineux Mod/
 ├── README.md
 ├── docs/
+│   ├── siboor_lineux_chariot_9mm_universal_2d.png
 │   ├── siboor_lineux_chariot_option_b_2d.png
 │   ├── siboor_lineux_carriage_sidegrip_led_2d.png
 │   ├── siboor_lineux_duct_nozzle_alignment_2d.png
@@ -305,5 +317,33 @@ Siboor Lineux Mod/
         ├── carriage.stl
         ├── carriage_side_grip.stl
         ├── duct_extension.stl
+        └── led_mount.stl
+└── Variant_C_Chariot_9mm_Universal_14.5mm/
+    ├── CAD/
+    │   ├── [a]_duct.step
+    │   ├── [a]_latch.step
+    │   ├── 5015_standoff_x2.step
+    │   ├── 5015_standoff_x2_OD5_insert.step
+    │   ├── 5015_standoff_x2_OD4_insert.step
+    │   ├── carriage_base.step
+    │   ├── carriage.step
+    │   ├── carriage_side_grip.step
+    │   ├── duct_extension.step
+    │   ├── front_plate_universal_9mm.step
+    │   ├── led_mount.step
+    │   ├── Chariot_9mm_Universal_Lineux_Carriage_Assembly.step
+    │   ├── Chariot_9mm_Universal_Lineux_Carriage_SideGrip_With_Tool_Assembly.step
+    │   └── Chariot_9mm_Universal_Lineux_Carriage_With_Tool_Assembly.step
+    └── STL/
+        ├── [a]_duct.stl
+        ├── [a]_latch.stl
+        ├── 5015_standoff_x2.stl
+        ├── 5015_standoff_x2_OD5_insert.stl
+        ├── 5015_standoff_x2_OD4_insert.stl
+        ├── carriage_base.stl
+        ├── carriage.stl
+        ├── carriage_side_grip.stl
+        ├── duct_extension.stl
+        ├── front_plate_universal_9mm.stl
         └── led_mount.stl
 ```
