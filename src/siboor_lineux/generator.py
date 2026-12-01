@@ -1896,6 +1896,16 @@ def export_assembly_step(
                 sh = translate_shape(load_brep(f"{db_gen_dir}/{bname}.brep"), *CHARIOT_TO_LINEUX_VEC)
                 lbl_name = "[a]_probe_mount_cartographer_db" if bname == "probe_mount_cartographer_db" else bname
                 add_colored_part(shape_tool, color_tool, sh, lbl_name, bcol)
+            from src.chariot_dragon_burner.generator import build_front_plate_universal_9mm_inserts
+
+            for iname, ish in build_front_plate_universal_9mm_inserts():
+                add_colored_part(
+                    shape_tool,
+                    color_tool,
+                    translate_shape(ish, *CHARIOT_TO_LINEUX_VEC),
+                    iname,
+                    [0.85, 0.65, 0.18],
+                )
             chariot_keep_prefixes = (
                 "MakerBeam_XL_T_Slot_Nut",
                 "M3-Washer",
@@ -2036,7 +2046,12 @@ def export_all_variants():
         ),
     ]
 
-    from src.chariot_dragon_burner.generator import place_flat_on_bed
+    from src.chariot_dragon_burner.generator import build_front_plate_universal_9mm_inserts, place_flat_on_bed
+
+    fp_univ_inserts_lineux = [
+        (iname, translate_shape(ish, *CHARIOT_TO_LINEUX_VEC))
+        for iname, ish in build_front_plate_universal_9mm_inserts()
+    ]
 
     gen_cache_dir = f"{CACHE_DIR}/generated"
     os.makedirs(gen_cache_dir, exist_ok=True)
@@ -2059,7 +2074,15 @@ def export_all_variants():
             save_brep(pshape, f"{gen_cache_dir}/{vname}_{safe_name}.brep")
 
             col = COLOR_ACCENT if pname.startswith("[a]_") else COLOR_PRIMARY
-            export_single_part_step(pshape, pname, col, os.path.join(cad_dir, f"{pname}.step"))
+            step_path = os.path.join(cad_dir, f"{pname}.step")
+            if pname == "front_plate_universal_9mm":
+                doc_fp, st_fp, ct_fp = create_xde_doc()
+                add_colored_part(st_fp, ct_fp, pshape, pname, col)
+                for iname, ish in fp_univ_inserts_lineux:
+                    add_colored_part(st_fp, ct_fp, ish, iname, [0.85, 0.65, 0.18])
+                write_xde_step(doc_fp, step_path)
+            else:
+                export_single_part_step(pshape, pname, col, step_path)
             stl_shape = (
                 place_flat_on_bed(pshape, (0, 0, 0), (1, 0, 0), -90.0)
                 if pname == "front_plate_universal_9mm"

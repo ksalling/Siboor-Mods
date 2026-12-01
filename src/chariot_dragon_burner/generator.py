@@ -78,6 +78,7 @@ COLOR_DB_DIFFUSER = [0.92, 0.95, 0.98]     # Frosted White ([c]_Voron_Diffuser)
 COLOR_DB_NEOPIX = [0.95, 0.65, 0.15]       # Amber (NeoPixel parts)
 COLOR_HARDWARE = [0.76, 0.79, 0.83]        # Brushed Steel / Aluminum
 COLOR_COPPER = [0.82, 0.48, 0.22]          # Copper Coil
+COLOR_BRASS = [0.85, 0.65, 0.18]           # Brass Heat-Set Inserts
 COLOR_PCB = [0.06, 0.44, 0.18]             # Rich PCB Green
 COLOR_ORBITER_DARK = [0.22, 0.24, 0.28]    # Readable Dark Graphite for Orbiter body
 
@@ -493,6 +494,30 @@ def build_front_plate_universal_9mm() -> TopoDS_Shape:
             ).Shape()
         )
     return cut_shapes(fp, cuts)
+
+
+def build_front_plate_universal_9mm_inserts() -> list[tuple[str, TopoDS_Shape]]:
+    """Returns the 4 brass M3x5x4 heat-set insert reference bodies for `front_plate_universal_9mm` in Chariot frame."""
+    ins_path = f"{CACHE_DIR}/chariot_M3_Threaded_Insert001.brep"
+    raw_ins = load_brep(ins_path) if os.path.exists(ins_path) else None
+    specs = [
+        ("M3x5x4_Insert_Upper_Left_DB_Lineux", -12.50, 44.30),
+        ("M3x5x4_Insert_Upper_Right_DB_Lineux", 12.50, 44.30),
+        ("M3x5x4_Insert_Lower_Left_Lineux", -5.25, 24.09),
+        ("M3x5x4_Insert_Lower_Right_Lineux", 5.25, 24.09),
+    ]
+    out: list[tuple[str, TopoDS_Shape]] = []
+    for name, tx, tz in specs:
+        if raw_ins is not None:
+            # Source insert flat face sits at -Y = -58.122, centered at (6.500, -56.122, 58.563)
+            sh = translate_shape(raw_ins, tx - 6.500, -67.000 - (-58.122), tz - 58.563)
+        else:
+            sh = cut_shapes(
+                make_cyl_y(tx, tz, -67.000, -63.000, 2.50),
+                [make_cyl_y(tx, tz, -67.100, -62.900, 1.50)],
+            )
+        out.append((name, sh))
+    return out
 
 
 def build_carriage_clamp_04i_db(chariot_meta: dict) -> TopoDS_Shape:
@@ -913,12 +938,21 @@ def build_all():
     ]
 
     print("=== Generated Parts Summary ===")
+    fp_univ_inserts = build_front_plate_universal_9mm_inserts()
     for name, sh, col, (org, ax, ang) in parts_spec:
         valid = BRepCheck_Analyzer(sh).IsValid()
         ns = count_solids(sh)
         bb = get_bbox(sh)
         print(f"  {name:34s} | valid={valid} | solids={ns} | world_bbox={bb}")
-        export_single_step(sh, name, col, os.path.join(cad_dir, f"{name}.step"))
+        step_path = os.path.join(cad_dir, f"{name}.step")
+        if name == "front_plate_universal_9mm":
+            doc_fp, st_fp, ct_fp = create_xde_doc()
+            add_colored_part(st_fp, ct_fp, sh, name, col)
+            for iname, ish in fp_univ_inserts:
+                add_colored_part(st_fp, ct_fp, ish, iname, COLOR_BRASS, is_srgb=True)
+            write_xde_step(doc_fp, step_path)
+        else:
+            export_single_step(sh, name, col, step_path)
         sh_stl = place_flat_on_bed(sh, org, ax, ang)
         export_stl(sh_stl, os.path.join(stl_dir, f"{name}.stl"))
 
