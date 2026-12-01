@@ -1,6 +1,6 @@
-# Siboor Lineux Mod — Siboor Voron Trident CNC Carriage Adaptation (Iteration 6.4: Calibrated 28.55 mm Side-Grip Slip Fit & Extra Upper Acorn-Nut Clearance)
+# Siboor Lineux Mod — Voron Trident CNC & Voron Chariot Carriage Adaptation (Iteration 7.0: Voron Chariot Option B Integrated Front-Plate Replacement)
 
-This repository contains the parametric CAD modifications (`STEP` and `STL`) to mount the **Lineux Hotswap Toolchanger Carriage** (`LineuxCarriage.step` & `LineuxTool.step`) directly onto the stock **Siboor Voron Trident CNC Carriage** (`siboorCNC.step` on an `MGN12H` linear rail block), replacing the stock Lineux `carriage_base` part.
+This repository contains the parametric CAD modifications (`STEP` and `STL`) to mount the **Lineux Hotswap Toolchanger Carriage** (`LineuxCarriage.step` & `LineuxTool.step`) onto either the stock **Siboor Voron Trident CNC Carriage** (`siboorCNC.step`, Variant A) or the **Voron Chariot X-Carriage** (`voron_chariot_assembly.step`, Variant B), both on an `MGN12H` linear rail block.
 
 ---
 
@@ -172,6 +172,13 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
     - **Parallel Bosses Preserved:** Lower (`Y = 139.062 mm`, `7.038 mm` height) and upper (`Y = 136.000 mm`, `10.100 mm` height) magnet bosses remain unchanged; physical inspection confirmed flush, level seating once `8 × 5 mm` magnets are installed.
     - **What to Reprint:** Only **[`carriage_side_grip.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/carriage_side_grip.stl)** (or **[`carriage.stl`](Variant_A_Separate_Carriage_Base_14mm/STL/carriage.stl)** if not using side grips) changed; all other Variant A STLs (`carriage_base`, `[a]_duct`, `duct_extension`, `led_mount`, `[a]_latch`, `5015_standoff_x2`, `siboor_cartographer_mount`) are unchanged.
 
+26. **Voron Chariot Option B — Integrated Front-Plate Replacement (`Variant_B_Voron_Chariot_11.5mm`, $\Delta Y = -11.5\text{ mm}, \Delta Z = +13.5\text{ mm}$) (Iteration 7.0):**
+    - **Integrated `carriage_base` Architecture:** Replaces Voron Chariot's stock `front_plate` with an integrated ABS-printable `carriage_base` (`2.03 MB` watertight STL, `bad_edges=0`) while keeping Chariot's `main_carriage_mount`, rear slide-on `carriage_clamp_00i`, adjustable `[a]_belt_clip`s (MakerBeam XL T-slot nuts, `M3-Washer`, `M3x8-BHCS`, `M3x30-SHCS`), and `MGN12H` rail mounting 100% unmodified. Pulls Lineux `2.5 mm` closer to the rail than Variant A (`carr_back = 148.60 mm`).
+    - **Chariot Flyover `duct_extension` & NEMA 14 Clearance:** Shifts `duct_extension` to $Z_{\min} = 85.88\text{ mm}$ cleanly above Chariot's $Z_{\max} = 85.02\text{ mm}$ and omits Siboor ear notches (`include_ear_notches=False`). Verified NEMA 14 backlash rotation (`-2.1°..+2.1°`) maintains $\ge +1.889\text{ mm}$ 2D clearance to `duct_extension` (`+2.344 mm` nominal at $0^\circ$).
+    - **Raised Eddy Current Probe Mount (`[a]_probe_mount_eddy_current`):** Keeps both 45° `M3x6-BHCS` mounting ears strictly behind `carriage_base` ($Y \ge 163.92\text{ mm}$) to bolt into unmodified `main_carriage_mount`, while raising the Beacon/Cartographer flange $+5.50\text{ mm}$ ($Z = 16.96..21.38\text{ mm}$), putting the probe bottom at $Z = 12.66\text{ mm}$ ($+2.30\text{ mm}$ above the Rapido HF nozzle tip at $Z = 10.36\text{ mm}$) with calibrated $\varnothing 4.50\text{ mm}$ (`M3x5x4`) brass insert pockets. Verified $\ge +0.045\text{ mm}$ vs. `main_carriage_mount` ($Z=17..26$) and $+0.032\text{ mm}$ vs. `carriage_base`.
+    - **Key 2D Clearances Verified:** `a_duct` clears `[a]_belt_clip` by $+3.295\text{ mm}$ and `[a]_probe_mount_eddy_current` by $+17.759\text{ mm}$; `carriage_base` clears `led_mount` by $+0.200\text{ mm}$ and `carriage`/`carriage_side_grip` by $+0.440\text{ mm}$.
+    - **Reused Parts from Iteration 6.4 (Variant A):** `[a]_duct`, `led_mount`, `[a]_latch`, and `5015_standoff_x2*` are pure $(0, +2.50, +5.50)$ rigid-body shifts of Iteration 6.4 Variant A geometry. **Upgrading from Iteration 6.4?** You only need to print **[`carriage_base.stl`](Variant_B_Voron_Chariot_11.5mm/STL/carriage_base.stl)**, **[`carriage_side_grip.stl`](Variant_B_Voron_Chariot_11.5mm/STL/carriage_side_grip.stl)** (or **[`carriage.stl`](Variant_B_Voron_Chariot_11.5mm/STL/carriage.stl)**), **[`duct_extension.stl`](Variant_B_Voron_Chariot_11.5mm/STL/duct_extension.stl)**, and **[`[a]_probe_mount_eddy_current.stl`](Variant_B_Voron_Chariot_11.5mm/STL/[a]_probe_mount_eddy_current.stl)** alongside the stock Voron Chariot printed parts (`main_carriage_mount`, `carriage_clamp_00i`, `[a]_belt_clip` x2).
+
 ---
 
 ## Fastener Bill of Materials (BOM) & Joint Mapping
@@ -192,6 +199,10 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
 | **2x M3x20mm Steel Dowel Pins** | Pivot / guide pins in `[a]_latch` | Transverse / lower pin locations | Smooth slip / push-fit into $\varnothing 3.30\text{ mm}$ holes |
 | **4x M3 Heat-Set Inserts** | Both ends of 2x `5015_standoff_x2` ($Y = 160.10, 197.86$) | Connects standoffs to `carriage` front and `5015_adapter` rear | Choose OD 5.0mm ($\varnothing 4.50\text{ mm}$ hole) or OD 4.0mm ($\varnothing 3.60\text{ mm}$ hole) version |
 
+### Variant B Additional Hardware (Voron Chariot Option B)
+
+Variant B uses the stock **Voron Chariot** fastener kit alongside the Lineux toolhead/extruder hardware (`14x` brass heat-set inserts, `1x M2x10`, `2x M3x6 BHCS` for `[a]_probe_mount_eddy_current` $\to$ `main_carriage_mount`, `4x M3x8 BHCS`, `8x M3x8 SHCS`, `4x M3x16 SHCS`, `2x M3x30 SHCS` for tensioned `[a]_belt_clip`s, `2x MakerBeam XL T-slot nuts`, `2x M3 Washers`). Upper `M3x45`/`M3x35` `duct_extension` flyover bolts pass cleanly above Chariot's $Z_{\max} = 85.02\text{ mm}$ top edge.
+
 ---
 
 ## Recommended ABS Print Orientations
@@ -204,7 +215,8 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
 | **`carriage_side_grip`** | **Rear Face ($Y = 146.10\text{ mm}$)** | **None** | Side-grip cheeks extrude straight upward ($-Y$) vertically from the build plate. |
 | **`duct_extension`** | **Rear Flange** | **None** | Stock $28.37\text{ mm}$ length with forward male sealing spigot. |
 | **`led_mount`** | **Front Face** | **None** | Full lower cup + dual side flex-snap clips for $10\text{ mm}$ round NeoPixel PCB; aligned $\varnothing 3.4\text{ mm}$ holes. |
-| **`siboor_cartographer_mount`** | **Top Face ($Z = 14.52\text{ mm}$)** | **N/A** | Simple bracket with counterbored vertical M3 holes. |
+| **`siboor_cartographer_mount`** | **Top Face ($Z = 14.52\text{ mm}$)** (Variant A) | **N/A** | Simple bracket with counterbored vertical M3 holes. |
+| **`[a]_probe_mount_eddy_current`** | **Bottom Face ($Z = 16.96\text{ mm}$)** (Variant B) | **N/A** | Raised $+5.50\text{ mm}$ Chariot eddy-current mount with calibrated $\varnothing 4.50\text{ mm}$ insert pockets. |
 | **`[a]_latch`** | **Side Face ($Y = 140.50\text{ mm}$)** | **None** | Flat side face on build plate. Horizontal channels print cleanly. |
 | **`5015_standoff_x2`** | **End Face ($Y = 160.10\text{ mm}$)** | **None** | Print vertically on either end face with brim/raft for bed adhesion. |
 
@@ -216,16 +228,46 @@ This repository contains the parametric CAD modifications (`STEP` and `STL`) to 
 Siboor Lineux Mod/
 ├── README.md
 ├── docs/
+│   ├── siboor_lineux_chariot_option_b_2d.png
 │   ├── siboor_lineux_carriage_sidegrip_led_2d.png
 │   ├── siboor_lineux_duct_nozzle_alignment_2d.png
 │   ├── siboor_lineux_variants_ab_centerline_2d.png
 │   ├── siboor_lineux_variants_ab_xy_slices_2d.png
 │   ├── siboor_lineux_2d_cross_section.png
 │   └── siboor_lineux_2d_xz_xy_views.png
-└── Variant_A_Separate_Carriage_Base_14mm/
+├── Variant_A_Separate_Carriage_Base_14mm/
+│   ├── CAD/
+│   │   ├── [a]_duct.step
+│   │   ├── [a]_latch.step
+│   │   ├── 5015_standoff_x2.step
+│   │   ├── 5015_standoff_x2_OD5_insert.step
+│   │   ├── 5015_standoff_x2_OD4_insert.step
+│   │   ├── carriage_base.step
+│   │   ├── carriage.step
+│   │   ├── carriage_side_grip.step
+│   │   ├── duct_extension.step
+│   │   ├── led_mount.step
+│   │   ├── siboor_cartographer_mount.step
+│   │   ├── Siboor_Lineux_Carriage_Assembly.step
+│   │   ├── Siboor_Lineux_Carriage_SideGrip_With_Tool_Assembly.step
+│   │   └── Siboor_Lineux_Carriage_With_Tool_Assembly.step
+│   └── STL/
+│       ├── [a]_duct.stl
+│       ├── [a]_latch.stl
+│       ├── 5015_standoff_x2.stl
+│       ├── 5015_standoff_x2_OD5_insert.stl
+│       ├── 5015_standoff_x2_OD4_insert.stl
+│       ├── carriage_base.stl
+│       ├── carriage.stl
+│       ├── carriage_side_grip.stl
+│       ├── duct_extension.stl
+│       ├── led_mount.stl
+│       └── siboor_cartographer_mount.stl
+└── Variant_B_Voron_Chariot_11.5mm/
     ├── CAD/
     │   ├── [a]_duct.step
     │   ├── [a]_latch.step
+    │   ├── [a]_probe_mount_eddy_current.step
     │   ├── 5015_standoff_x2.step
     │   ├── 5015_standoff_x2_OD5_insert.step
     │   ├── 5015_standoff_x2_OD4_insert.step
@@ -234,13 +276,13 @@ Siboor Lineux Mod/
     │   ├── carriage_side_grip.step
     │   ├── duct_extension.step
     │   ├── led_mount.step
-    │   ├── siboor_cartographer_mount.step
-    │   ├── Siboor_Lineux_Carriage_Assembly.step
-    │   ├── Siboor_Lineux_Carriage_SideGrip_With_Tool_Assembly.step
-    │   └── Siboor_Lineux_Carriage_With_Tool_Assembly.step
+    │   ├── Chariot_Lineux_Carriage_Assembly.step
+    │   ├── Chariot_Lineux_Carriage_SideGrip_With_Tool_Assembly.step
+    │   └── Chariot_Lineux_Carriage_With_Tool_Assembly.step
     └── STL/
         ├── [a]_duct.stl
         ├── [a]_latch.stl
+        ├── [a]_probe_mount_eddy_current.stl
         ├── 5015_standoff_x2.stl
         ├── 5015_standoff_x2_OD5_insert.stl
         ├── 5015_standoff_x2_OD4_insert.stl
@@ -248,6 +290,5 @@ Siboor Lineux Mod/
         ├── carriage.stl
         ├── carriage_side_grip.stl
         ├── duct_extension.stl
-        ├── led_mount.stl
-        └── siboor_cartographer_mount.stl
+        └── led_mount.stl
 ```

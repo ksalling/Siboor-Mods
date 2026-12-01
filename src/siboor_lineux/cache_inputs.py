@@ -67,7 +67,13 @@ def get_shape_color(color_tool, shape):
     return None
 
 
-def cache_step(step_path: str, prefix: str, target_names: set[str] | None = None, dy_offset: float = 0.0):
+def cache_step(
+    step_path: str,
+    prefix: str,
+    target_names: set[str] | None = None,
+    dy_offset: float = 0.0,
+    offset_vec: tuple[float, float, float] | None = None,
+):
     t0 = time.time()
     doc = TDocStd_Document(TCollection_ExtendedString("XmlOcaf"))
     reader = STEPCAFControl_Reader()
@@ -103,9 +109,10 @@ def cache_step(step_path: str, prefix: str, target_names: set[str] | None = None
             raw_shape = shape_tool.GetShape_s(target)
             moved_shape = raw_shape.Moved(cur_loc)
             col = get_shape_color(color_tool, raw_shape) or get_shape_color(color_tool, moved_shape)
-            if abs(dy_offset) > 1e-6:
+            dx, dy, dz = offset_vec if offset_vec is not None else (0.0, dy_offset, 0.0)
+            if abs(dx) > 1e-6 or abs(dy) > 1e-6 or abs(dz) > 1e-6:
                 trsf = gp_Trsf()
-                trsf.SetTranslation(gp_Vec(0.0, dy_offset, 0.0))
+                trsf.SetTranslation(gp_Vec(dx, dy, dz))
                 moved_shape = BRepBuilderAPI_Transform(moved_shape, trsf, True).Shape()
             bbox = Bnd_Box()
             BRepBndLib.Add_s(moved_shape, bbox)
@@ -150,7 +157,43 @@ def cache_step(step_path: str, prefix: str, target_names: set[str] | None = None
     print(f"Finished {prefix} in {time.time() - t0:.2f}s")
 
 
+def cache_chariot():
+    """Caches Voron Chariot assembly solids aligned into stock Lineux MGN12H world coordinates."""
+    cache_step(
+        "inputs/voron_chariot_assembly.step",
+        "chariot",
+        {
+            "main_carriage_mount",
+            "front_plate",
+            "carriage_clamp_00i",
+            "[a]_belt_clip",
+            "[a]_belt_clip_insert",
+            "MakerBeam_XL_T_Slot_Nut",
+            "M3-Washer",
+            "M3x8-BHCS",
+            "M3x30-SHCS",
+            "M3x8-SHCS",
+            "M3x16-SHCS",
+            "M3x6-BHCS",
+            "[a]_probe_mount_eddy_current",
+            "BeaconG_LP",
+            "BeaconG_LP003",
+            "Omron_D2F_Microswitch_Body",
+            "Omron_D2F_Microswitch_Switch",
+            "mgn12_carriage008",
+            "mgn12_rail_100mm",
+            "belt_section",
+            "belt_section001",
+            "belt_section002",
+            "belt_section003",
+            "M3 Threaded Insert",
+        },
+        offset_vec=(126.70, 222.01, 19.96),
+    )
+
+
 if __name__ == "__main__":
+    cache_chariot()
     cache_step("inputs/siboorCNC.step", "siboor", None)
     cache_step(
         "inputs/LineuxCarriage.step",

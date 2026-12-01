@@ -69,11 +69,18 @@ OUTPUT_ROOT = "Siboor Lineux Mod"
 # Coordinate alignment of siboorCNC.step into LineuxCarriage.step world frame:
 SIBOOR_TO_LINEUX_VEC = (126.70, 169.26, -301.681)
 
+# Coordinate alignment of Voron Chariot (chariot_assembly.step) into LineuxCarriage.step MGN12H frame:
+CHARIOT_TO_LINEUX_VEC = (126.70, 222.01, 19.96)
+
 # Variant offsets:
-# Option A: dZ = +8.0 mm flyover architecture cleanly elevates duct_extension fastener sleeves
-# (Z=86.82..93.83 mm, screw axis Z=89.57 mm) 100% above siboorCNC's top ears (Zmax=86.57 mm).
+# Option A (Siboor CNC): dZ = +8.0 mm flyover cleanly elevates duct_extension above siboorCNC top ears (Zmax=86.57 mm).
 VARIANT_A_DY = -14.0
 VARIANT_A_DZ = 8.0
+
+# Option B (Voron Chariot front_plate replacement): pulls toolhead 2.5 mm closer to MGN12H (dY=-11.5 mm)
+# while stepping duct_extension over Chariot's Zmax=85.02 mm top block (dZ=+13.5 mm -> duct_extension Zmin=85.88 mm).
+CHARIOT_DY = -11.5
+CHARIOT_DZ = 13.5
 
 VARIANT_B_DY = -8.5
 VARIANT_B_DZ = 8.0
@@ -310,49 +317,53 @@ def build_led_mount(raw_ledm: TopoDS_Shape, dy: float, dz: float) -> TopoDS_Shap
     return cut_shapes(ledm_with_barbs, [cut_hl, cut_hr, *slits_world])
 
 
-def build_shifted_duct_extension(raw_dext: TopoDS_Shape, dy: float, dz: float) -> TopoDS_Shape:
-    """Shifts v37 stock duct_extension by (dy, dz = +8.0 mm).
+def build_shifted_duct_extension(
+    raw_dext: TopoDS_Shape,
+    dy: float,
+    dz: float,
+    include_ear_notches: bool = True,
+) -> TopoDS_Shape:
+    """Shifts v37 stock duct_extension by (dy, dz).
     In Lineux v37, duct_extension is natively Z-aligned to Z=81.569 mm (matching 5015_adapter,
-    carriage_base, and carriage). Shifting by (dy, dz) = (-14.0 mm, +8.0 mm):
-    - Aligns fastener sleeve holes cleanly at Z=89.569 mm (100% concentric with 5015_adapter, carriage_base, and carriage).
-    - Aligns outer mold line of sleeve (R=3.50 mm) flush with 5015_adapter at Y=183.86 mm.
-    - Preserves full 360-deg 0.80 mm printable sleeve wall at (111.98, 89.569 mm) while clearing motor rotation.
-    - Adds a 1.70 mm forward sealing spigot lip and Siboor CNC top-ear relief notches."""
+    carriage_base, and carriage):
+    - Aligns fastener sleeve holes cleanly at Z=81.569+dz (100% concentric with 5015_adapter, carriage_base, carriage).
+    - Aligns outer mold line of sleeve (R=3.50 mm) flush with 5015_adapter.
+    - Preserves full 360-deg 0.80 mm printable sleeve wall at (111.98, 81.569+dz) while clearing motor rotation.
+    - Adds a 1.70 mm forward sealing spigot lip (and Siboor CNC top-ear relief notches when include_ear_notches=True)."""
     front_y = 169.50 + dy
-    dz_dext = dz  # +8.00 mm (v37 natively aligned)
+    dz_dext = dz  # v37 natively aligned
     dext_sh = translate_shape(raw_dext, 0, dy, dz_dext)
 
     # Forward sealing spigot lip (telescoping 1.70 mm forward into carriage_base receiving socket)
-    # Calibrated to X in [119.75, 133.65], Z in [81.85, 87.55], depth to front_y - 1.70 mm
-    # Sits perfectly inside duct channel mouth with zero protrusion above Z=88.0 mm (0.000 mm^3)
-    spigot_outer = make_box(119.75, front_y - 1.70, 81.85, 133.65, front_y + 0.50, 87.55)
-    spigot_inner = make_box(120.65, front_y - 2.50, 82.65, 132.75, front_y + 1.00, 86.75)
+    spigot_outer = make_box(119.75, front_y - 1.70, 73.85 + dz, 133.65, front_y + 0.50, 79.55 + dz)
+    spigot_inner = make_box(120.65, front_y - 2.50, 74.65 + dz, 132.75, front_y + 1.00, 78.75 + dz)
     spigot_ring = cut_shapes(spigot_outer, [spigot_inner])
     dext_fused = fuse_shapes([dext_sh, spigot_ring])
 
     # Standard M3 clearance through-holes (R=1.70 mm, dia 3.40 mm) for smooth print fit
-    # centered at Z=81.569+dz = 89.569 mm (matching 5015_adapter, carriage_base, and carriage)
     r_hole = 1.70
     r_sleeve = 2.50
     screw_l = make_cyl_y(111.98, 81.569 + dz, front_y - 5.0, front_y + 35.0, r_hole)
     screw_r = make_cyl_y(141.42, 81.569 + dz, front_y - 5.0, front_y + 35.0, r_hole)
 
-    # Relief notches on underside of fastener sleeves for Siboor CNC top ears (Zmax=86.57 mm, Y=162.90..169.50 mm)
-    notch_l = make_box(103.00, 162.00, 85.00, 116.00, 170.50, 86.90)
-    notch_r = make_box(137.00, 162.00, 85.00, 150.00, 170.50, 86.90)
-
-    # Rotated NEMA 14 pancake motor body relief cut for backlash adjustment rotation (R=18.80 mm at rotated center (122.76, 107.19))
-    # Bounded to X >= 114.40 mm across the central cradle, protecting a solid 0.80 mm sleeve wall around (111.98, 89.569) for X < 114.40 mm:
-    cut_dext_raw = make_cyl_y(122.760, 107.190, front_y - 3.0, front_y + 15.0, 18.80)
-    box_dext_cradle = make_box(114.40, front_y - 4.0, 70.0, 150.0, front_y + 16.0, 130.0)
+    # Rotated NEMA 14 pancake motor body relief cut for backlash adjustment rotation (R=18.80 mm at rotated center)
+    cut_dext_raw = make_cyl_y(122.760, 99.190 + dz, front_y - 3.0, front_y + 15.0, 18.80)
+    box_dext_cradle = make_box(114.40, front_y - 4.0, 62.0 + dz, 150.0, front_y + 16.0, 122.0 + dz)
     cut_dext_cradle = BRepAlgoAPI_Common(cut_dext_raw, box_dext_cradle).Shape()
 
-    box_dext_left = make_box(95.0, front_y - 4.0, 70.0, 114.40, front_y + 16.0, 130.0)
+    box_dext_left = make_box(95.0, front_y - 4.0, 62.0 + dz, 114.40, front_y + 16.0, 122.0 + dz)
     cut_dext_left_raw = BRepAlgoAPI_Common(cut_dext_raw, box_dext_left).Shape()
     protect_dext_sleeve = make_cyl_y(111.98, 81.569 + dz, front_y - 5.0, front_y + 20.0, r_sleeve)
     cut_dext_left = cut_shapes(cut_dext_left_raw, [protect_dext_sleeve])
 
-    return cut_shapes(dext_fused, [screw_l, screw_r, notch_l, notch_r, cut_dext_cradle, cut_dext_left])
+    cuts = [screw_l, screw_r, cut_dext_cradle, cut_dext_left]
+    if include_ear_notches:
+        # Relief notches on underside of fastener sleeves for Siboor CNC top ears (Zmax=86.57 mm)
+        notch_l = make_box(103.00, 162.00, 85.00, 116.00, 170.50, 86.90)
+        notch_r = make_box(137.00, 162.00, 85.00, 150.00, 170.50, 86.90)
+        cuts.extend([notch_l, notch_r])
+
+    return cut_shapes(dext_fused, cuts)
 
 
 def build_modified_latch(raw_latch: TopoDS_Shape, dy: float, dz: float, r_hole: float = 1.65) -> TopoDS_Shape:
@@ -730,7 +741,12 @@ def extend_carriage_front_bosses(
     return cut_shapes(extended, cuts)
 
 
-def refine_carriage_hardware_interfaces(carr: TopoDS_Shape, front_y: float) -> TopoDS_Shape:
+def refine_carriage_hardware_interfaces(
+    carr: TopoDS_Shape,
+    front_y: float,
+    standoff_xs: tuple[float, float] = (111.200, 142.200),
+    standoff_z: float = 73.019,
+) -> TopoDS_Shape:
     """Refines all hardware seating, insert, bearing, and gear dowel interfaces on `carriage`.
 
     1. Plugs the 4 obsolete MGN12H rail holes, the 3 oversized acorn-nut insert bores, the stock
@@ -780,10 +796,10 @@ def refine_carriage_hardware_interfaces(carr: TopoDS_Shape, front_y: float) -> T
         cuts.append(make_cyl_y(ax, az, 142.000, front_y + 0.50, 1.650))
         cuts.append(make_cyl_y(ax, az, 144.300, front_y + 0.50, 3.100))
 
-    # Preserve clean upper Siboor CNC standoff counterbores & clearance holes
-    for sx, sz in [(111.200, 73.019), (142.200, 73.019)]:
-        cuts.append(make_cyl_y(sx, sz, 125.000, front_y + 2.000, 1.700))
-        cuts.append(make_cyl_y(sx, sz, 125.000, front_y - 3.000, 3.100))
+    # Preserve clean upper standoff counterbores & clearance holes
+    for sx in standoff_xs:
+        cuts.append(make_cyl_y(sx, standoff_z, 125.000, front_y + 2.000, 1.700))
+        cuts.append(make_cyl_y(sx, standoff_z, 125.000, front_y - 3.000, 3.100))
 
     # 2. Recessed upper dome guide: dia 7.40 mm hex-shoulder relief + 0.45 mm funnel + Z-slotted stadium
     cuts.append(make_cyl_y(126.700, 123.710, 138.000, 140.200, 3.700))
@@ -842,7 +858,12 @@ def refine_carriage_hardware_interfaces(carr: TopoDS_Shape, front_y: float) -> T
     return cut_shapes(carr_plugged, cuts)
 
 
-def build_carriage_side_grip(carr_mod: TopoDS_Shape, front_y: float) -> TopoDS_Shape:
+def build_carriage_side_grip(
+    carr_mod: TopoDS_Shape,
+    front_y: float,
+    standoff_xs: tuple[float, float] = (111.200, 142.200),
+    standoff_z: float = 73.019,
+) -> TopoDS_Shape:
     """Builds the optional `carriage_side_grip` variant embracing `[a]_toolhead`'s lower side shoulders.
 
     - Grips flat side shoulders (toolhead X=[112.495, 140.905]) across Z=[65.35, 79.80], Y=[126.50, 141.50]
@@ -875,12 +896,10 @@ def build_carriage_side_grip(carr_mod: TopoDS_Shape, front_y: float) -> TopoDS_S
     top_front_l = _make_prism_yz_x([(126.30, 80.00), (128.20, 80.00), (126.30, 78.10)], 104.50, 113.20)
     top_front_r = _make_prism_yz_x([(126.30, 80.00), (128.20, 80.00), (126.30, 78.10)], 140.20, 148.90)
 
-    standoff_access = [
-        make_cyl_y(111.20, 73.019, 120.0, front_y + 2.0, 1.70),
-        make_cyl_y(111.20, 73.019, 120.0, front_y - 3.0, 3.10),
-        make_cyl_y(142.20, 73.019, 120.0, front_y + 2.0, 1.70),
-        make_cyl_y(142.20, 73.019, 120.0, front_y - 3.0, 3.10),
-    ]
+    standoff_access = []
+    for sx in standoff_xs:
+        standoff_access.append(make_cyl_y(sx, standoff_z, 120.0, front_y + 2.0, 1.70))
+        standoff_access.append(make_cyl_y(sx, standoff_z, 120.0, front_y - 3.0, 3.10))
     return cut_shapes(
         gripped,
         [
@@ -889,6 +908,47 @@ def build_carriage_side_grip(carr_mod: TopoDS_Shape, front_y: float) -> TopoDS_S
             *standoff_access,
         ],
     )
+
+
+def build_lineux_carriage_pair(
+    raw_carr: TopoDS_Shape,
+    standoff_xs: tuple[float, float] = (111.200, 142.200),
+    standoff_z_va: float = 73.019,
+) -> tuple[TopoDS_Shape, TopoDS_Shape]:
+    """Builds `(carriage, carriage_side_grip)` in Variant A frame (`dy=-14, dz=+8`) with custom standoff bores."""
+    dy, dz = VARIANT_A_DY, VARIANT_A_DZ
+    front_y = 160.10 + dy  # 146.10 mm
+    carr_sh = translate_shape(raw_carr, 0, dy, dz)
+
+    # Plug old stock holes at X=119.55, 133.85, Z=38.47
+    plug_cl = make_cyl_y(119.55, 30.469 + dz, 139.0, 147.0, 3.0)
+    plug_cr = make_cyl_y(133.85, 30.469 + dz, 139.0, 147.0, 3.0)
+    carr_plugged = fuse_shapes([carr_sh, plug_cl, plug_cr])
+
+    carr_cuts = [
+        # Upper standoff front driver access counterbores and clearance holes:
+        make_cyl_y(standoff_xs[0], standoff_z_va, 125.0, front_y + 2.0, 1.70),
+        make_cyl_y(standoff_xs[0], standoff_z_va, 125.0, front_y - 3.0, 3.10),
+        make_cyl_y(standoff_xs[1], standoff_z_va, 125.0, front_y + 2.0, 1.70),
+        make_cyl_y(standoff_xs[1], standoff_z_va, 125.0, front_y - 3.0, 3.10),
+        # Lower plate mounting holes at X=121.45, 131.95, Z=39.05 mm (M3 SHCS counterbores, R=1.85 mm through-hole):
+        make_cyl_y(121.45, 39.05, 130.0, front_y + 2.0, 1.85),
+        make_cyl_y(121.45, 39.05, 130.0, front_y - 2.5, 3.10),
+        make_cyl_y(131.95, 39.05, 130.0, front_y + 2.0, 1.85),
+        make_cyl_y(131.95, 39.05, 130.0, front_y - 2.5, 3.10),
+        # Shave raised boss pads on lower tongue to mate 100% planar flush at Y=146.10 mm:
+        make_box(114.00, 146.10, 34.00, 139.00, 148.00, 43.00),
+        # Loosen tongue sides: 0.35 mm clearance on each side inside [a]_duct pocket:
+        make_box(114.50, 141.00, 34.50, 115.80, 146.20, 43.00),
+        make_box(137.70, 141.00, 34.50, 139.00, 146.20, 43.00),
+    ]
+    carr_base_cuts = cut_shapes(carr_plugged, carr_cuts)
+    carr_bosses = extend_carriage_front_bosses(
+        carr_base_cuts, ext_lower=0.038, ext_upper=0.600, ext_guide=0.0
+    )
+    carr_mod = refine_carriage_hardware_interfaces(carr_bosses, front_y, standoff_xs, standoff_z_va)
+    carr_sg = build_carriage_side_grip(carr_mod, front_y, standoff_xs, standoff_z_va)
+    return carr_mod, carr_sg
 
 
 def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
@@ -1042,39 +1102,10 @@ def build_variant_a_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
     f_cbase.Build()
     cbase_mod = f_cbase.Shape()
 
-    # --- 2. Flat-Backed ABS-Printable `carriage` (v37 baseline) ---
-    # Preserves v37 right-side microswitch pocket, filament sensor switch pocket, +0.15 mm gear shift,
-    # 4.07-deg motor slot, and 3rd gear_plate mounting hole at (114.93, 87.77 mm)!
-    carr_sh = translate_shape(raw_carr, 0, dy, dz)
-
-    # Plug old stock holes at X=119.55, 133.85, Z=38.47
-    plug_cl = make_cyl_y(119.55, 30.469 + dz, 139.0, 147.0, 3.0)
-    plug_cr = make_cyl_y(133.85, 30.469 + dz, 139.0, 147.0, 3.0)
-    carr_plugged = fuse_shapes([carr_sh, plug_cl, plug_cr])
-
-    carr_cuts = [
-        # Siboor CNC upper standoff front driver access counterbores and clearance holes:
-        make_cyl_y(111.20, 73.019, 125.0, front_y + 2.0, 1.70),
-        make_cyl_y(111.20, 73.019, 125.0, front_y - 3.0, 3.10),
-        make_cyl_y(142.20, 73.019, 125.0, front_y + 2.0, 1.70),
-        make_cyl_y(142.20, 73.019, 125.0, front_y - 3.0, 3.10),
-        # Siboor CNC lower plate mounting holes at X=121.45, 131.95, Z=39.05 mm (M3 SHCS counterbores, R=1.85 mm through-hole):
-        make_cyl_y(121.45, 39.05, 130.0, front_y + 2.0, 1.85),
-        make_cyl_y(121.45, 39.05, 130.0, front_y - 2.5, 3.10),
-        make_cyl_y(131.95, 39.05, 130.0, front_y + 2.0, 1.85),
-        make_cyl_y(131.95, 39.05, 130.0, front_y - 2.5, 3.10),
-        # Shave raised boss pads on lower tongue to mate 100% planar flush at Y=146.10 mm:
-        make_box(114.00, 146.10, 34.00, 139.00, 148.00, 43.00),
-        # Loosen tongue sides: 0.35 mm clearance on each side inside [a]_duct pocket:
-        make_box(114.50, 141.00, 34.50, 115.80, 146.20, 43.00),
-        make_box(137.70, 141.00, 34.50, 139.00, 146.20, 43.00),
-    ]
-    carr_base_cuts = cut_shapes(carr_plugged, carr_cuts)
-    carr_bosses = extend_carriage_front_bosses(
-        carr_base_cuts, ext_lower=0.038, ext_upper=0.600, ext_guide=0.0
+    # --- 2. Flat-Backed ABS-Printable `carriage` & `carriage_side_grip` (v37 baseline) ---
+    carr_mod, carr_side_grip = build_lineux_carriage_pair(
+        raw_carr, standoff_xs=(111.200, 142.200), standoff_z_va=73.019
     )
-    carr_mod = refine_carriage_hardware_interfaces(carr_bosses, front_y)
-    carr_side_grip = build_carriage_side_grip(carr_mod, front_y)
 
     # --- 3. 100% Flat-Top ABS-Printable `[a]_duct` (Nozzle-Aligned & Unpierced Arms!) ---
     # Top face stays 100% flat at Z = 52.82 mm for upside-down support-free ABS printing!
@@ -1249,6 +1280,231 @@ def build_variant_b_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
     }
 
 
+def build_chariot_probe_mount(chariot_meta: dict, dz_probe: float = 5.50) -> TopoDS_Shape:
+    """Raises Voron Chariot's `[a]_probe_mount_eddy_current` flange by `dz_probe` (+5.50 mm).
+
+    - Keeps both 45-deg M3x6-BHCS mounting ears (X < 107.2 or X > 146.2) at stock coordinates
+      so they bolt directly into unmodified `main_carriage_mount`.
+    - Shifts the bottom Beacon/Cartographer mounting flange up +5.50 mm (bottom Z = 11.46 -> 16.96 mm),
+      putting Beacon/Cartographer bottom at Z = 12.66 mm (+2.30 mm above Rapido HF nozzle tip at Z = 10.36 mm).
+    - Trims leg overlap under `main_carriage_mount` (`Z <= 21.38 mm` across X in [107.2..116.0] and [137.4..146.2])
+      and re-cuts calibrated dia 4.50 mm (R=2.25 mm) M3x5x4 heat-set insert pockets with 0.40 mm chamfers.
+    """
+    raw_pm = load_brep(chariot_meta["[a]_probe_mount_eddy_current"]["brep"])
+
+    # 1. Keep unmodified upper 45-deg ears strictly behind carriage_base (Y >= 163.92, Z >= 18.00)
+    ears_stock = BRepAlgoAPI_Common(raw_pm, make_box(94.0, 163.92, 18.00, 166.0, 185.0, 31.0)).Shape()
+
+    # 2. Shift bottom Beacon/Cartographer flange up +5.50 mm, strictly below main_carriage_mount (Z <= 21.38)
+    pm_up = translate_shape(raw_pm, 0.0, 0.0, dz_probe)
+    pm_flange = BRepAlgoAPI_Common(pm_up, make_box(94.0, 134.0, 16.96, 166.0, 185.0, 21.38)).Shape()
+
+    # 3. Plug shifted insert pockets solid and fuse with stock 45-deg mounting ears
+    plug_l = make_cyl_z(110.92, 168.10, 16.96, 21.38, 2.50)
+    plug_r = make_cyl_z(142.53, 168.10, 16.96, 21.38, 2.50)
+    pm_clean = fuse_shapes([pm_flange, ears_stock, plug_l, plug_r])
+
+    # 4. Calibrated dia 4.50 mm (R=2.25 mm) M3x5x4 brass insert pockets + 0.40 mm bottom chamfers
+    cuts = []
+    for px in (110.92, 142.53):
+        cuts.append(make_cyl_z(px, 168.10, 16.80, 21.25, 2.25))
+        cuts.append(
+            BRepPrimAPI_MakeCone(
+                gp_Ax2(gp_Pnt(px, 168.10, 16.90), gp_Dir(0, 0, 1)), 2.71, 2.25, 0.46
+            ).Shape()
+        )
+    return cut_shapes(pm_clean, cuts)
+
+
+def build_variant_chariot_parts(carriage_meta: dict, chariot_meta: dict) -> dict[str, TopoDS_Shape]:
+    """Builds `Variant_B_Voron_Chariot_11.5mm` (Option B: Integrated `front_plate` replacement, dY=-11.5 mm, dZ=+13.5 mm).
+
+    - Keeps Voron Chariot `main_carriage_mount`, `carriage_clamp_00i`, `[a]_belt_clip`s, and MGN12H mount 100% stock.
+    - Replaces Chariot's `front_plate` with a single ABS-printable `carriage_base` integrating:
+      * Exact Chariot belt-clip tensioner pockets, MakerBeam/washer/BHCS/M3x30-SHCS seats & M3x16-SHCS lower mounts.
+      * Upper CW2 mounting pads (X=110.50/142.90, Z=78.33 mm) + blind MGN12H bolt head pockets.
+      * Lower LED clamp bridge (X=121.45/131.95, Z=44.55 mm) with dia 4.50 mm M3x5x4 inserts.
+      * Hermetically sealed vertical air duct + Lineux v37 upper body (with split left inserts & right switch tunnel).
+    - Rigidly shifts already-verified Iteration 6.4 `[a]_duct`, `led_mount`, `[a]_latch`, and `5015_standoff_x2` by
+      (0, +2.50, +5.50) from Variant A so existing Iteration 6.4 prints can be reused without reprinting.
+    """
+    dy, dz = CHARIOT_DY, CHARIOT_DZ
+    raw_cbase = load_brep(carriage_meta["carriage_base"]["brep"])
+    raw_carr = load_brep(carriage_meta["carriage"]["brep"])
+    raw_aduct = load_brep(carriage_meta["[a]_duct"]["brep"])
+    raw_dext = load_brep(carriage_meta["duct_extension"]["brep"])
+    raw_ledm = load_brep(carriage_meta["led_mount"]["brep"])
+    raw_latch = load_brep(carriage_meta["[a]_latch"]["brep"])
+    raw_so_l = load_brep(carriage_meta["5015_standoff_x2"]["brep"])
+    raw_so_r = load_brep(carriage_meta["5015_standoff_x2 (1)"]["brep"])
+    raw_fp = load_brep(chariot_meta["front_plate"]["brep"])
+
+    front_y = 160.10 + dy       # 148.60 mm (100% flat front face mating carriage)
+    base_rear_y = 169.50 + dy   # 158.00 mm (rear face of Lineux upper body / LED bridge)
+    chariot_y = 163.89          # 100% flat rear face mating Chariot main_carriage_mount
+    aduct_top_z = 44.82 + dz    # 58.32 mm (100% flat top face of [a]_duct)
+    leg_bot_z = 38.32 + dz      # 51.82 mm
+
+    # --- 1. Integrated Chariot `carriage_base` (replaces Chariot `front_plate`) ---
+    # 1a. Trimmed Chariot front_plate rear belt-clip & lower mounting housing (leaves outer wings >149.9/<103.5 uncut)
+    fp_trimmed = cut_shapes(raw_fp, [make_box(103.50, 154.0, 20.0, 149.90, 158.00, 58.35)])
+    # Plug obsolete front_plate center holes (118.34 / 135.00, Z=62.32) & fill center wall behind air channel
+    fp_ctr_fill = make_box(116.00, 156.50, 48.00, 137.40, chariot_y, 73.50)
+
+    # 1b. Upper CW2 mounting pads (Z=71.0..84.8 mm, strictly below Chariot Zmax=85.02 & dext Zmin=85.88)
+    cw2_pad_l = make_box(103.70, 157.50, 71.00, 118.00, chariot_y, 84.80)
+    cw2_pad_r = make_box(135.40, 157.50, 71.00, 149.70, chariot_y, 84.80)
+    cw2_bridge = make_box(116.00, 156.80, 69.00, 137.40, chariot_y, 84.80)
+
+    # 1c. Lower LED mounting bridge joining trimmed Chariot legs flush to led_mount standoffs at Y=158.00 mm
+    led_bridge = make_box(114.50, base_rear_y, 40.50, 138.90, chariot_y, 52.50)
+
+    # 1d. Lineux v37 upper body & lower manifold core translated by (dy=-11.5, dz=+13.5)
+    cbase_sh = translate_shape(raw_cbase, 0, dy, dz)
+    box_upper = make_box(103.00, front_y, 75.50, 150.00, base_rear_y + 0.10, 100.50)
+    upper_cbase = BRepAlgoAPI_Common(cbase_sh, box_upper).Shape()
+
+    plug_l = make_box(103.70, front_y, 75.50, 119.00, base_rear_y, 91.50)
+    plug_r = make_box(134.00, front_y, 75.50, 149.70, base_rear_y, 92.50)
+
+    boss_l_fr = make_cyl_y(111.98, 81.569 + dz, front_y, base_rear_y - 5.40, 2.50)
+    boss_l_ramp = BRepPrimAPI_MakeCone(
+        gp_Ax2(gp_Pnt(111.98, base_rear_y - 5.45, 81.569 + dz), gp_Dir(0, 1, 0)), 2.50, 3.05, 0.55
+    ).Shape()
+    boss_l_rear = make_cyl_y(111.98, 81.569 + dz, base_rear_y - 4.95, base_rear_y, 3.05)
+    boss_gp_fr = make_cyl_y(114.93, 79.770 + dz, front_y, base_rear_y - 4.70, 2.80)
+    lower_core = make_box(103.70, front_y, leg_bot_z, 149.70, base_rear_y, 75.50)
+    skirt_l = make_box(101.80, front_y, leg_bot_z, 105.90, base_rear_y, 58.60)
+    skirt_r = make_box(147.50, front_y, leg_bot_z, 151.60, base_rear_y, 58.60)
+
+    cbase_solid = fuse_shapes([
+        fp_trimmed, fp_ctr_fill,
+        cw2_pad_l, cw2_pad_r, cw2_bridge, led_bridge,
+        upper_cbase, plug_l, plug_r, boss_l_fr, boss_l_ramp, boss_l_rear, boss_gp_fr,
+        lower_core, skirt_l, skirt_r,
+    ])
+
+    r_ins = 2.25
+    r_hole = 1.70
+    cut_mot_raw = make_cyl_y(122.760, 99.190 + dz, front_y - 1.0, chariot_y + 1.0, 18.80)
+    protect_l_fr = make_cyl_y(111.98, 81.569 + dz, front_y - 2.0, base_rear_y - 5.40, 2.50)
+    protect_l_ramp = BRepPrimAPI_MakeCone(
+        gp_Ax2(gp_Pnt(111.98, base_rear_y - 5.45, 81.569 + dz), gp_Dir(0, 1, 0)), 2.50, 3.05, 0.55
+    ).Shape()
+    protect_l_rear = make_cyl_y(111.98, 81.569 + dz, base_rear_y - 4.95, chariot_y + 2.0, 3.05)
+    protect_gp_fr = make_cyl_y(114.93, 79.770 + dz, front_y - 2.0, base_rear_y - 4.70, 2.80)
+    cut_mot = cut_shapes(cut_mot_raw, [protect_l_fr, protect_l_ramp, protect_l_rear, protect_gp_fr])
+
+    cbase_cuts = [
+        # Bottom arch clearance for [a]_duct (top Z=58.32 mm)
+        make_box(105.90, front_y - 0.5, 40.50, 147.50, 158.20, aduct_top_z),
+        # Lower tab relief for [a]_duct center tab
+        make_box(115.00, front_y - 0.5, 40.00, 138.50, front_y + 2.20, 48.00),
+        # Sealed vertical internal airflow channel (7.00 x 14.04 mm, >= 7.09 mm rear wall to chariot_y=163.89)
+        make_box(119.68, front_y + 1.20, 49.50, 133.72, front_y + 8.20, 75.60),
+        # Top receiving socket for duct_extension male spigot
+        make_box(119.50, base_rear_y - 2.00, 73.60 + dz, 133.90, base_rear_y + 1.00, 79.80 + dz),
+        # Right-side v37 X-endstop switch & wiring tunnel (flies completely above Chariot Zmax=85.02 mm)
+        make_box(134.60, front_y - 1.0, 85.30, 147.80, chariot_y + 1.0, 91.80),
+        # Lower carriage wing M3x5x4 heat-set insert pockets (G)
+        make_cyl_y(106.20, 49.319 + dz, front_y - 1.0, front_y + 5.00, r_ins),
+        make_cyl_y(147.20, 49.319 + dz, front_y - 1.0, front_y + 5.00, r_ins),
+        # Belt-clip M3x8-BHCS hex driver front access holes (before carriage/duct install)
+        make_cyl_y(105.14, 58.32, front_y - 1.0, 158.50, 1.75),
+        make_cyl_y(148.26, 58.32, front_y - 1.0, 158.50, 1.75),
+        # Split left-side v37 inserts (H1 rear duct_extension, H2 front gear_plate) + right H3 bore
+        make_cyl_y(111.98, 81.569 + dz, base_rear_y - 4.50, base_rear_y + 1.00, r_ins),
+        make_cyl_y(114.93, 79.770 + dz, front_y - 1.0, front_y + 4.50, r_ins),
+        make_cyl_y(141.42, 81.569 + dz, front_y - 1.0, base_rear_y + 1.00, r_hole),
+        # Side M3 holes for [a]_duct upper side tabs (Z=55.069, Y=153.30)
+        make_cyl_x(101.00, 111.00, 150.80 + (dy - VARIANT_A_DY), 41.569 + dz, r_hole),
+        make_cyl_x(142.40, 152.40, 150.80 + (dy - VARIANT_A_DY), 41.569 + dz, r_hole),
+        # Upper Chariot CW2 M3 through-holes (X=110.50 / 142.90, Z=78.33 mm)
+        make_cyl_y(110.50, 78.33, front_y - 1.0, chariot_y + 1.0, r_hole),
+        make_cyl_y(142.90, 78.33, front_y - 1.0, chariot_y + 1.0, r_hole),
+        # Blind MGN12H M3x8-SHCS bolt head pockets (Y=162.20..chariot_y, >= 5.40 mm behind air duct!)
+        make_cyl_y(116.70, 68.32, 162.20, chariot_y + 1.0, 3.60),
+        make_cyl_y(136.70, 68.32, 162.20, chariot_y + 1.0, 3.60),
+        make_cyl_y(116.70, 48.32, 162.20, chariot_y + 1.0, 3.60),
+        make_cyl_y(136.70, 48.32, 162.20, chariot_y + 1.0, 3.60),
+        # Lower Chariot M3x16-SHCS clearance holes & counterbores (110.97 / 142.37, Z=36.02 mm)
+        make_cyl_y(110.97, 36.02, 157.50, chariot_y + 1.0, r_hole),
+        make_cyl_y(110.97, 36.02, 157.50, 160.30, 3.10),
+        make_cyl_y(142.37, 36.02, 157.50, chariot_y + 1.0, r_hole),
+        make_cyl_y(142.37, 36.02, 157.50, 160.30, 3.10),
+        # Lower LED clamp M3x5x4 heat-set insert pockets (Z=44.55 mm, Y=158.00..162.80 mm) + 0.40 mm chamfer
+        make_cyl_y(121.45, 39.05 + (dz - VARIANT_A_DZ), base_rear_y - 0.5, base_rear_y + 4.80, r_ins),
+        make_cyl_y(131.95, 39.05 + (dz - VARIANT_A_DZ), base_rear_y - 0.5, base_rear_y + 4.80, r_ins),
+        BRepPrimAPI_MakeCone(
+            gp_Ax2(gp_Pnt(121.45, base_rear_y - 0.05, 39.05 + (dz - VARIANT_A_DZ)), gp_Dir(0, 1, 0)),
+            r_ins + 0.45, r_ins, 0.45,
+        ).Shape(),
+        BRepPrimAPI_MakeCone(
+            gp_Ax2(gp_Pnt(131.95, base_rear_y - 0.05, 39.05 + (dz - VARIANT_A_DZ)), gp_Dir(0, 1, 0)),
+            r_ins + 0.45, r_ins, 0.45,
+        ).Shape(),
+        # Relief pocket for led_mount central bridge (0.90 mm deep)
+        make_box(122.50, base_rear_y - 0.50, 40.50, 130.90, base_rear_y + 0.90, 48.00),
+        # NEMA 14 motor rotation relief + lower-left ear cut
+        cut_mot,
+        make_box(98.00, front_y - 1.0, 88.00 + (dz - VARIANT_A_DZ), 108.50, base_rear_y + 1.0, 103.00 + (dz - VARIANT_A_DZ)),
+    ]
+    cbase_body = cut_shapes(cbase_solid, cbase_cuts)
+
+    # Pre-hollowed downward male sealing spigot lip (telescoping into [a]_duct throat)
+    spig_outer = make_box(118.90, front_y + 0.40, aduct_top_z - 2.00, 134.50, front_y + 9.00, aduct_top_z + 1.50)
+    spig_step = cut_shapes(
+        spig_outer,
+        [
+            make_box(118.00, front_y, aduct_top_z - 2.50, 120.05, front_y + 9.50, aduct_top_z),
+            make_box(133.35, front_y, aduct_top_z - 2.50, 135.50, front_y + 9.50, aduct_top_z),
+            make_box(119.75, front_y, aduct_top_z - 2.50, 133.65, front_y + 1.55, aduct_top_z),
+            make_box(119.75, front_y + 7.85, aduct_top_z - 2.50, 133.65, front_y + 9.50, aduct_top_z),
+            make_box(121.25, front_y + 2.75, aduct_top_z - 3.00, 132.15, front_y + 6.65, aduct_top_z + 2.50),
+        ],
+    )
+    f_cbase = BRepAlgoAPI_Fuse(cbase_body, spig_step)
+    f_cbase.SetFuzzyValue(1e-3)
+    f_cbase.Build()
+    cbase_mod = f_cbase.Shape()
+
+    # --- 2. Chariot-aligned `carriage` & `carriage_side_grip` ---
+    d_y_va = dy - VARIANT_A_DY  # +2.50 mm
+    d_z_va = dz - VARIANT_A_DZ  # +5.50 mm
+    carr_va, carr_sg_va = build_lineux_carriage_pair(
+        raw_carr, standoff_xs=(110.500, 142.900), standoff_z_va=78.330 - d_z_va
+    )
+    carr_mod = translate_shape(carr_va, 0.0, d_y_va, d_z_va)
+    carr_sg = translate_shape(carr_sg_va, 0.0, d_y_va, d_z_va)
+
+    # --- 3. Reusable Iteration 6.4 Parts (rigidly shifted to Chariot frame) ---
+    aduct_mod = translate_shape(build_extended_duct_variant_a(raw_aduct, VARIANT_A_DY, VARIANT_A_DZ), 0.0, d_y_va, d_z_va)
+    dext_mod = build_shifted_duct_extension(raw_dext, dy, dz, include_ear_notches=False)
+    ledm_mod = translate_shape(build_led_mount(raw_ledm, VARIANT_A_DY, VARIANT_A_DZ), 0.0, d_y_va, d_z_va)
+    latch_mod = build_modified_latch(raw_latch, dy, dz, r_hole=1.65)
+    so_l_od5 = build_5015_standoff(raw_so_l, 98.91, 117.21, dy, dz, r_insert=2.25, depth_insert=5.50, r_screw=1.70, depth_screw=3.0)
+    so_r_od5 = build_5015_standoff(raw_so_r, 154.47, 131.55, dy, dz, r_insert=2.25, depth_insert=5.50, r_screw=1.70, depth_screw=3.0)
+    so_l_od4 = build_5015_standoff(raw_so_l, 98.91, 117.21, dy, dz, r_insert=1.80, depth_insert=5.80, r_screw=1.70, depth_screw=3.0)
+
+    # --- 4. Raised Voron Chariot Eddy/Cartographer/Beacon Probe Mount (+5.50 mm) ---
+    probe_mod = build_chariot_probe_mount(chariot_meta, dz_probe=dz - VARIANT_A_DZ)
+
+    return {
+        "carriage_base": cbase_mod,
+        "carriage": carr_mod,
+        "carriage_side_grip": carr_sg,
+        "[a]_duct": aduct_mod,
+        "duct_extension": dext_mod,
+        "led_mount": ledm_mod,
+        "[a]_probe_mount_eddy_current": probe_mod,
+        "[a]_latch": latch_mod,
+        "5015_standoff_x2": so_l_od5,
+        "5015_standoff_x2 (1)": so_r_od5,
+        "5015_standoff_x2_OD5_insert": so_l_od5,
+        "5015_standoff_x2_OD4_insert": so_l_od4,
+    }
+
+
 def export_stl(shape: TopoDS_Shape, path: str) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     BRepTools.Clean_s(shape)
@@ -1306,6 +1562,7 @@ def export_assembly_step(
     include_tool: bool,
     out_path: str,
     use_side_grip: bool = False,
+    chariot_meta: dict | None = None,
 ) -> None:
     doc, shape_tool, color_tool = create_xde_doc()
 
@@ -1316,11 +1573,46 @@ def export_assembly_step(
             sh = load_brep(carriage_meta[pname]["brep"])
             add_colored_part(shape_tool, color_tool, sh, pname, carriage_meta[pname]["color"])
 
-    # 2. Unmodified Siboor CNC Carriage & Hardware (aligned to MGN12H):
-    for sname, sinfo in siboor_meta.items():
-        sh = translate_shape(load_brep(sinfo["brep"]), *SIBOOR_TO_LINEUX_VEC)
-        part_label = "siboorCNC" if sname == "Component414" else f"siboor_{sname}"
-        add_colored_part(shape_tool, color_tool, sh, part_label, sinfo["color"])
+    # 2. Fixed Carrier Hardware: either Voron Chariot (Option B) or Siboor CNC (Option A)
+    if chariot_meta is not None:
+        chariot_keep_prefixes = (
+            "main_carriage_mount",
+            "carriage_clamp_00i",
+            "[a]_belt_clip",
+            "MakerBeam_XL_T_Slot_Nut",
+            "M3-Washer",
+            "M3x8-BHCS",
+            "M3x30-SHCS",
+            "M3x16-SHCS",
+            "M3x6-BHCS",
+            "M3x8-SHCS",
+            "Omron_D2F_Microswitch",
+        )
+        # Skip replaced/mid/obsolete hardware: front_plate, mid M3x8-SHCS__4..7, top CW2 M3x16__2..3, beacon screws__2..3
+        chariot_skip_exact = {
+            "M3x8-SHCS__4",
+            "M3x8-SHCS__5",
+            "M3x8-SHCS__6",
+            "M3x8-SHCS__7",
+            "M3x16-SHCS__2",
+            "M3x16-SHCS__3",
+            "M3x8-BHCS__2",
+            "M3x8-BHCS__3",
+        }
+        for cname, cinfo in chariot_meta.items():
+            if cname in chariot_skip_exact:
+                continue
+            if cname.startswith(("BeaconG_LP",)):
+                sh = translate_shape(load_brep(cinfo["brep"]), 0.0, 0.0, dz - VARIANT_A_DZ)
+                add_colored_part(shape_tool, color_tool, sh, f"chariot_{cname}", cinfo["color"])
+            elif cname.startswith(chariot_keep_prefixes):
+                sh = load_brep(cinfo["brep"])
+                add_colored_part(shape_tool, color_tool, sh, f"chariot_{cname}", cinfo["color"])
+    else:
+        for sname, sinfo in siboor_meta.items():
+            sh = translate_shape(load_brep(sinfo["brep"]), *SIBOOR_TO_LINEUX_VEC)
+            part_label = "siboorCNC" if sname == "Component414" else f"siboor_{sname}"
+            add_colored_part(shape_tool, color_tool, sh, part_label, sinfo["color"])
 
     # 3. Modified Parts for this Variant:
     for mname, mshape in mod_parts.items():
@@ -1368,6 +1660,8 @@ def export_all_variants():
         carriage_meta = json.load(f)
     with open(f"{CACHE_DIR}/tool_meta.json", "r", encoding="utf-8") as f:
         tool_meta = json.load(f)
+    with open(f"{CACHE_DIR}/chariot_meta.json", "r", encoding="utf-8") as f:
+        chariot_meta = json.load(f)
 
     # Clean old variant directories if present (ignore handle locks if user has folder open in Explorer)
     if os.path.exists(OUTPUT_ROOT):
@@ -1385,13 +1679,23 @@ def export_all_variants():
             build_variant_a_parts(carriage_meta),
             VARIANT_A_DY,
             VARIANT_A_DZ,
+            None,
+            "Siboor_Lineux",
+        ),
+        (
+            "Variant_B_Voron_Chariot_11.5mm",
+            build_variant_chariot_parts(carriage_meta, chariot_meta),
+            CHARIOT_DY,
+            CHARIOT_DZ,
+            chariot_meta,
+            "Chariot_Lineux",
         ),
     ]
 
     gen_cache_dir = f"{CACHE_DIR}/generated"
     os.makedirs(gen_cache_dir, exist_ok=True)
 
-    for vname, vparts, dy, dz in variants:
+    for vname, vparts, dy, dz, v_chariot_meta, asm_prefix in variants:
         print(f"\n=== Exporting {vname} (dY={dy} mm, dZ=+{dz} mm) ===")
         cad_dir = os.path.join(OUTPUT_ROOT, vname, "CAD")
         stl_dir = os.path.join(OUTPUT_ROOT, vname, "STL")
@@ -1412,18 +1716,20 @@ def export_all_variants():
             export_single_part_step(pshape, pname, col, os.path.join(cad_dir, f"{pname}.step"))
             export_stl(pshape, os.path.join(stl_dir, f"{pname}.stl"))
 
-        asm_no_tool = os.path.join(cad_dir, "Siboor_Lineux_Carriage_Assembly.step")
+        asm_no_tool = os.path.join(cad_dir, f"{asm_prefix}_Carriage_Assembly.step")
         export_assembly_step(
-            vname, vparts, dy, dz, carriage_meta, siboor_meta, tool_meta, False, asm_no_tool
+            vname, vparts, dy, dz, carriage_meta, siboor_meta, tool_meta, False, asm_no_tool,
+            chariot_meta=v_chariot_meta,
         )
 
-        asm_with_tool = os.path.join(cad_dir, "Siboor_Lineux_Carriage_With_Tool_Assembly.step")
+        asm_with_tool = os.path.join(cad_dir, f"{asm_prefix}_Carriage_With_Tool_Assembly.step")
         export_assembly_step(
-            vname, vparts, dy, dz, carriage_meta, siboor_meta, tool_meta, True, asm_with_tool
+            vname, vparts, dy, dz, carriage_meta, siboor_meta, tool_meta, True, asm_with_tool,
+            chariot_meta=v_chariot_meta,
         )
 
         if "carriage_side_grip" in vparts:
-            asm_sg_tool = os.path.join(cad_dir, "Siboor_Lineux_Carriage_SideGrip_With_Tool_Assembly.step")
+            asm_sg_tool = os.path.join(cad_dir, f"{asm_prefix}_Carriage_SideGrip_With_Tool_Assembly.step")
             export_assembly_step(
                 vname,
                 vparts,
@@ -1435,6 +1741,7 @@ def export_all_variants():
                 True,
                 asm_sg_tool,
                 use_side_grip=True,
+                chariot_meta=v_chariot_meta,
             )
 
     print(f"\nAll variants generated and exported in {time.time() - t0:.2f}s")
