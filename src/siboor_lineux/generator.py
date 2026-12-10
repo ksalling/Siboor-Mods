@@ -62,6 +62,7 @@ from OCP.TopoDS import TopoDS_Compound, TopoDS_Shape, TopoDS_Wire
 from OCP.XCAFApp import XCAFApp_Application
 from OCP.XCAFDoc import XCAFDoc_ColorGen, XCAFDoc_ColorSurf, XCAFDoc_DocumentTool
 from OCP.gp import gp_Ax1, gp_Ax2, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
+import trimesh
 
 CACHE_DIR = "cache/siboor_lineux"
 OUTPUT_ROOT = "Siboor Lineux Mod"
@@ -83,9 +84,25 @@ CHARIOT_DY = -11.5
 CHARIOT_DZ = 13.5
 
 # Option C (Universal 9 mm Voron Chariot front_plate + bolt-on Lineux carriage_base):
-# Stays behind front_plate_universal_9mm (Y=155.01..163.89), puts Cartographer coil 2.30 mm above Rapido HF nozzle.
+# Stays behind front_plate_lineux_9mm (Y=155.01..163.89), puts Cartographer coil 2.30 mm above Rapido HF nozzle.
 CHARIOT_9MM_DY = -14.5
 CHARIOT_9MM_DZ = 13.0
+
+# Dedicated 9 mm Voron Chariot front plate coordinates for Lineux Hotswap (`front_plate_lineux_9mm`, Chariot world frame)
+CHARIOT_FRONT_MATE_Y = -58.12
+LINEUX_FP_Y_FRONT = -67.00
+CHARIOT_MGN_CENTER_Z = 38.36
+CHARIOT_BELT_CLIP_Z1 = 24.36
+CHARIOT_BELT_CLIP_Z2 = 52.36
+CHARIOT_BELT_CLIP_CLAMP_X = 22.05
+CHARIOT_UPPER_FP_X = 6.50
+CHARIOT_UPPER_FP_Z = 38.36
+CHARIOT_LOWER_FP_X = 15.70
+CHARIOT_LOWER_FP_Z = 15.06
+LINEUX_FP_UPPER_X = 12.50
+LINEUX_FP_UPPER_Z = 44.30
+LINEUX_FP_LOWER_X = 5.25
+LINEUX_FP_LOWER_Z = 24.09
 
 VARIANT_B_DY = -8.5
 VARIANT_B_DZ = 8.0
@@ -1645,20 +1662,205 @@ def build_variant_chariot_parts(carriage_meta: dict, chariot_meta: dict) -> dict
     }
 
 
+def make_embossed_text_lx(
+    y_embed: float = -65.80,
+    y_face: float = -66.90,
+    z_bot: float = 46.30,
+    height: float = 6.00,
+    stroke: float = 1.25,
+) -> list[TopoDS_Shape]:
+    """Builds bold raised geometric strokes for `LX` inside the recessed front nameplate pocket.
+
+    Uses single clean closed polygons for 'L' (6 vertices) and 'X' (12 vertices) with zero
+    internal overlapping-box seam lines. Reads left-to-right ('L' at X=[-5.80, -1.20],
+    'X' at X=[+0.60, +5.80]) and right-side-up (+Z) on the -Y front face, protruding 0.90 mm
+    from the Y=-66.00 pocket floor (0.10 mm sub-flush behind Y_FRONT=-67.00).
+    """
+    z_top = z_bot + height
+    z_mid = z_bot + 0.5 * height
+
+    # Single-polygon 'L' at X=[-5.80, -1.20]
+    l_pts = [
+        (-5.80, z_bot),
+        (-1.20, z_bot),
+        (-1.20, z_bot + stroke),
+        (-5.80 + stroke, z_bot + stroke),
+        (-5.80 + stroke, z_top),
+        (-5.80, z_top),
+    ]
+
+    # Single-polygon symmetric 'X' at X=[+0.60, +5.80] (~1.23 mm perpendicular stroke width)
+    x1, x2 = 0.60, 5.80
+    xc = 0.5 * (x1 + x2)  # 3.20
+    dx_bar = 1.45
+    # Slope dz/dx = height / (x2 - x1 - dx_bar) = 6.00 / 3.75 = 1.60
+    slope = height / ((x2 - x1) - dx_bar)
+    half_dx_mid = 0.5 * dx_bar          # horizontal half-width at center crossing
+    half_dz_mid = 0.5 * dx_bar * slope  # vertical half-height at center crossing
+    x_pts = [
+        (x1, z_bot),
+        (x1 + dx_bar, z_bot),
+        (xc, z_mid - half_dz_mid),
+        (x2 - dx_bar, z_bot),
+        (x2, z_bot),
+        (xc + half_dx_mid, z_mid),
+        (x2, z_top),
+        (x2 - dx_bar, z_top),
+        (xc, z_mid + half_dz_mid),
+        (x1 + dx_bar, z_top),
+        (x1, z_top),
+        (xc - half_dx_mid, z_mid),
+    ]
+    return [
+        _make_prism_xz_y(l_pts, y_face, y_embed),
+        _make_prism_xz_y(x_pts, y_face, y_embed),
+    ]
+
+
+def build_front_plate_lineux_9mm() -> TopoDS_Shape:
+    """Builds dedicated standalone 9 mm Chariot front plate (`front_plate_lineux_9mm`) for Lineux Hotswap.
+
+    - Flat rear build-plate face at `Y=-58.12 mm` (`CHARIOT_FRONT_MATE_Y`) mating `main_carriage_mount_9mm_db`.
+    - Flat front Lineux face at `Y=-67.00 mm` (`LINEUX_FP_Y_FRONT`) mating Variant C `carriage_base` & `led_mount`.
+    - Keeps 100% compatibility with `main_carriage_mount_9mm_db`:
+      * Upper carriage bolts `X=+-6.50, Z=38.36` (M3x10 SHCS, `5.08 mm` clamp flange)
+      * Lower carriage bolts `X=+-15.70, Z=15.06` (M3x16 SHCS, `5.08 mm` clamp flange)
+      * 9 mm belt-clip pockets `|X|=13.95..25.80, Z=24.00..52.80, Y=-63.60..-58.12`
+      * Belt-clip hex driver access holes `X=+-22.05, Z=38.36` (`D=6.40 mm`)
+      * MGN12H screw head pockets `X=+-10.00, Z=28.36 & 48.36` (`Y=-59.80..-58.12`)
+    - Lineux Hotswap interface:
+      * 2x upper M3x5x4 heat-set insert pockets at `X=+-12.50, Z=44.30` for bolt-on `carriage_base`
+      * 2x lower M3x5x4 heat-set insert pockets at `X=+-5.25, Z=24.09` for `carriage` + `[a]_duct` + `led_mount`
+      * Bottom-center `led_mount` NeoPixel arch recess (`X=[-8.10, +8.10], Y=[-67.50, -60.50], Z=[10.00, 19.80]`)
+        plus shallow central bridge relief (`X=[-4.15, +4.15], Y=[-67.50, -66.10], Z=[23.95, 27.10]`)
+      * Framed top-center recessed badge pocket (`X=[-8.20, +8.20], Z=[44.20, 54.40]`) with bold embossed `"LX"`
+    - Zero Dragon Burner features (no lower duct tabs at `X=+-20.92, Z=-1.75`, no `M3x12` drop-in U-slot or
+      `Orbiter2_Mount` step at `Z=54.40`).
+    """
+    upper = make_box(-27.50, LINEUX_FP_Y_FRONT, 12.00, 27.50, CHARIOT_FRONT_MATE_Y, 58.00)
+    leg_r = make_box(12.20, LINEUX_FP_Y_FRONT, 10.00, 25.50, CHARIOT_FRONT_MATE_Y, 16.00)
+    leg_l = make_box(-25.50, LINEUX_FP_Y_FRONT, 10.00, -12.20, CHARIOT_FRONT_MATE_Y, 16.00)
+    body = fuse_shapes([upper, leg_r, leg_l])
+
+    # Chamfered octagonal badge pocket at top center (X=[-8.20, +8.20], Z=[44.20, 54.40], floor Y=-66.00)
+    c_badge = 1.60
+    badge_pts = [
+        (-8.20 + c_badge, 44.20),
+        (8.20 - c_badge, 44.20),
+        (8.20, 44.20 + c_badge),
+        (8.20, 54.40 - c_badge),
+        (8.20 - c_badge, 54.40),
+        (-8.20 + c_badge, 54.40),
+        (-8.20, 54.40 - c_badge),
+        (-8.20, 44.20 + c_badge),
+    ]
+    cuts: list[TopoDS_Shape] = [
+        # 1. Bottom-center led_mount NeoPixel arch recess
+        make_box(-8.10, -67.50, 10.00, 8.10, -60.50, 19.80),
+        # 2. Shallow led_mount central bridge relief (clears rear locating ridge at Y=-66.41)
+        make_box(-4.15, -67.50, 23.95, 4.15, -66.10, 27.10),
+        # 3. Recessed top-center nameplate pocket for bold embossed "LX"
+        _make_prism_xz_y(badge_pts, -67.50, -66.00),
+    ]
+
+    for sx in (-1.0, 1.0):
+        # 4. Left/Right 9 mm belt clip clearance pockets (Y=-63.60..-58.12, >=0.35 mm clearance to belt_clip_9mm
+        #    while preserving solid 0.38+ mm wall around upper Lineux M3x5x4 bores at X=+-12.50, Z=44.30)
+        pocket_pts = [
+            (sx * 14.00, CHARIOT_FRONT_MATE_Y + 0.50),
+            (sx * 25.80, CHARIOT_FRONT_MATE_Y + 0.50),
+            (sx * 25.80, -63.60),
+            (sx * 16.70, -63.60),
+            (sx * 16.70, -62.20),
+            (sx * 14.00, -59.50),
+        ]
+        if sx < 0:
+            pocket_pts = list(reversed(pocket_pts))
+        cuts.append(_make_prism_xy_z(pocket_pts, CHARIOT_BELT_CLIP_Z1 - 0.36, CHARIOT_BELT_CLIP_Z2 + 0.44))
+
+        # Belt clip hex-driver access hole through front skin at X=+-22.05, Z=38.36 (D=6.40 mm)
+        cuts.append(make_cyl_y(sx * CHARIOT_BELT_CLIP_CLAMP_X, CHARIOT_MGN_CENTER_Z, LINEUX_FP_Y_FRONT - 0.50, -63.00, 3.20))
+
+        # 5. MGN12H M3x8 SHCS head clearance pockets at X=+-10.00, Z=28.36 & 48.36 (Y=-59.80..-58.12)
+        cuts.append(make_cyl_y(sx * 10.00, 28.36, -59.80, CHARIOT_FRONT_MATE_Y + 0.50, 3.20))
+        cuts.append(make_cyl_y(sx * 10.00, 48.36, -59.80, CHARIOT_FRONT_MATE_Y + 0.50, 3.20))
+
+        # 6. Carriage mounting bolts to main_carriage_mount_9mm_db (5.08 mm flange at Y=-63.20..-58.12):
+        #    Upper pair: X=+-6.50, Z=38.36 (M3x10 SHCS)
+        cuts.append(make_cyl_y(sx * CHARIOT_UPPER_FP_X, CHARIOT_UPPER_FP_Z, LINEUX_FP_Y_FRONT - 0.50, CHARIOT_FRONT_MATE_Y + 0.50, 1.70))
+        cuts.append(make_cyl_y(sx * CHARIOT_UPPER_FP_X, CHARIOT_UPPER_FP_Z, LINEUX_FP_Y_FRONT - 0.50, -63.20, 3.00))
+        #    Lower pair: X=+-15.70, Z=15.06 (M3x16 SHCS)
+        cuts.append(make_cyl_y(sx * CHARIOT_LOWER_FP_X, CHARIOT_LOWER_FP_Z, LINEUX_FP_Y_FRONT - 0.50, CHARIOT_FRONT_MATE_Y + 0.50, 1.70))
+        cuts.append(make_cyl_y(sx * CHARIOT_LOWER_FP_X, CHARIOT_LOWER_FP_Z, LINEUX_FP_Y_FRONT - 0.50, -63.20, 3.00))
+
+        # 7. Upper Lineux carriage_base M3x5x4 brass heat-set inserts at X=+-12.50, Z=44.30:
+        #    D=4.50 mm snug bore (4.90 mm deep to Y=-62.10) + D=3.20 mm M3x10 tip clearance to -60.80 + 0.45 mm chamfer
+        cuts.append(make_cyl_y(sx * LINEUX_FP_UPPER_X, LINEUX_FP_UPPER_Z, LINEUX_FP_Y_FRONT - 0.50, -62.10, 2.25))
+        cuts.append(make_cyl_y(sx * LINEUX_FP_UPPER_X, LINEUX_FP_UPPER_Z, -62.20, -60.80, 1.60))
+        cuts.append(
+            BRepPrimAPI_MakeCone(
+                gp_Ax2(gp_Pnt(sx * LINEUX_FP_UPPER_X, LINEUX_FP_Y_FRONT - 0.05, LINEUX_FP_UPPER_Z), gp_Dir(0, 1, 0)),
+                2.70,
+                2.25,
+                0.45,
+            ).Shape()
+        )
+
+        # 8. Lower Lineux carriage+[a]_duct+led_mount M3x5x4 brass heat-set inserts at X=+-5.25, Z=24.09:
+        #    D=4.50 mm snug bore (6.00 mm deep to Y=-61.00; 5.10 mm solid 360-deg wall behind Y=-66.10 bridge relief)
+        #    + D=3.40 mm screw tip clearance to -59.50 + 0.45 mm chamfer at Y=-67.00
+        cuts.append(make_cyl_y(sx * LINEUX_FP_LOWER_X, LINEUX_FP_LOWER_Z, LINEUX_FP_Y_FRONT - 0.50, -61.00, 2.25))
+        cuts.append(make_cyl_y(sx * LINEUX_FP_LOWER_X, LINEUX_FP_LOWER_Z, -61.10, -59.50, 1.70))
+        cuts.append(
+            BRepPrimAPI_MakeCone(
+                gp_Ax2(gp_Pnt(sx * LINEUX_FP_LOWER_X, LINEUX_FP_Y_FRONT - 0.05, LINEUX_FP_LOWER_Z), gp_Dir(0, 1, 0)),
+                2.70,
+                2.25,
+                0.45,
+            ).Shape()
+        )
+
+    cut_plate = cut_shapes(body, cuts)
+    return fuse_shapes([cut_plate, *make_embossed_text_lx()])
+
+
+def build_front_plate_lineux_9mm_inserts() -> list[tuple[str, TopoDS_Shape]]:
+    """Returns the 4 brass M3x5x4 heat-set insert reference bodies for `front_plate_lineux_9mm` in Chariot frame."""
+    ins_path = "cache/chariot_dragon_burner/chariot_M3_Threaded_Insert001.brep"
+    raw_ins = load_brep(ins_path) if os.path.exists(ins_path) else None
+    specs = [
+        ("M3x5x4_Insert_Upper_Left_Lineux", -LINEUX_FP_UPPER_X, LINEUX_FP_Y_FRONT, LINEUX_FP_UPPER_Z),
+        ("M3x5x4_Insert_Upper_Right_Lineux", LINEUX_FP_UPPER_X, LINEUX_FP_Y_FRONT, LINEUX_FP_UPPER_Z),
+        # Lower inserts seat 0.90 mm sub-flush (Y=-66.10) behind the led_mount upper bridge relief
+        ("M3x5x4_Insert_Lower_Left_Lineux", -LINEUX_FP_LOWER_X, -66.10, LINEUX_FP_LOWER_Z),
+        ("M3x5x4_Insert_Lower_Right_Lineux", LINEUX_FP_LOWER_X, -66.10, LINEUX_FP_LOWER_Z),
+    ]
+    out: list[tuple[str, TopoDS_Shape]] = []
+    for name, tx, ty, tz in specs:
+        if raw_ins is not None:
+            # Source insert flat face sits at -Y = -58.122, centered at (6.500, -56.122, 58.563)
+            sh = translate_shape(raw_ins, tx - 6.500, ty - (-58.122), tz - 58.563)
+        else:
+            sh = cut_shapes(
+                make_cyl_y(tx, tz, ty, ty + 4.000, 2.50),
+                [make_cyl_y(tx, tz, ty - 0.100, ty + 4.100, 1.50)],
+            )
+        out.append((name, sh))
+    return out
+
+
 def build_variant_chariot_9mm_universal_parts(carriage_meta: dict) -> dict[str, TopoDS_Shape]:
-    """Builds `Variant_C_Chariot_9mm_Universal_14.5mm` (bolt-on Lineux adapter on `front_plate_universal_9mm`).
+    """Builds `Variant_C_Chariot_9mm_Universal_14.5mm` (bolt-on Lineux adapter on `front_plate_lineux_9mm`).
 
     - Offset `(dY=-14.5 mm, dZ=+13.0 mm)` seats `carriage_base`'s rear face flush (`Y=155.00 mm`) against
-      `front_plate_universal_9mm` (`Y=155.01..163.89 mm`), elevates `duct_extension` cleanly above
+      `front_plate_lineux_9mm` (`Y=155.01..163.89 mm`), elevates `duct_extension` cleanly above
       `main_carriage_mount_9mm_db` (`Zmax=85.02 mm`), and places Rapido HF nozzle `2.30 mm` below
       `[a]_probe_mount_cartographer_db`'s Cartographer V3 coil (`Z=12.16 mm`).
-    - Bolts to `front_plate_universal_9mm`'s Dragon Burner M3x5x4 inserts at `(114.20/139.20, Z=64.26)` using
-      2x `M3x10` SHCS in front counterbores (`4.00 mm` clamp flange), freeing both Dragon Burner and Lineux swaps
-      without unbolting the 9 mm belt system or front plate.
+    - Bolts to `front_plate_lineux_9mm`'s upper M3x5x4 inserts at `(114.20/139.20, Z=64.26)` using
+      2x `M3x10` SHCS in front counterbores (`4.00 mm` clamp flange), and `carriage` + `[a]_duct` +
+      `led_mount` bolt into the lower M3x5x4 inserts at `(121.45/131.95, Z=44.05)`.
     - Reuses all Iteration 6.4/7.1 Variant A printed Lineux parts rigidly shifted by `(0, -0.50, +5.00)`.
     """
-    from src.chariot_dragon_burner.generator import build_front_plate_universal_9mm
-
     dy, dz = CHARIOT_9MM_DY, CHARIOT_9MM_DZ
     raw_cbase = load_brep(carriage_meta["carriage_base"]["brep"])
     raw_carr = load_brep(carriage_meta["carriage"]["brep"])
@@ -1792,10 +1994,10 @@ def build_variant_chariot_9mm_universal_parts(carriage_meta: dict) -> dict[str, 
     so_l_od5 = build_5015_standoff(raw_so_l, 98.91, 117.21, dy, dz, r_insert=2.25, depth_insert=5.50, r_screw=1.70, depth_screw=3.0)
     so_r_od5 = build_5015_standoff(raw_so_r, 154.47, 131.55, dy, dz, r_insert=2.25, depth_insert=5.50, r_screw=1.70, depth_screw=3.0)
     so_l_od4 = build_5015_standoff(raw_so_l, 98.91, 117.21, dy, dz, r_insert=1.80, depth_insert=5.80, r_screw=1.70, depth_screw=3.0)
-    fp_univ_mod = translate_shape(build_front_plate_universal_9mm(), *CHARIOT_TO_LINEUX_VEC)
+    fp_lineux_mod = translate_shape(build_front_plate_lineux_9mm(), *CHARIOT_TO_LINEUX_VEC)
 
     return {
-        "front_plate_universal_9mm": fp_univ_mod,
+        "front_plate_lineux_9mm": fp_lineux_mod,
         "carriage_base": cbase_mod,
         "carriage": carr_mod,
         "carriage_side_grip": carr_sg,
@@ -1811,12 +2013,27 @@ def build_variant_chariot_9mm_universal_parts(carriage_meta: dict) -> dict[str, 
 
 
 def export_stl(shape: TopoDS_Shape, path: str) -> None:
+    from src.chariot_dragon_burner.generator import _stitch_paired_boundary_loops
+
     os.makedirs(os.path.dirname(path), exist_ok=True)
     BRepTools.Clean_s(shape)
     BRepMesh_IncrementalMesh(shape, 0.015, False, 0.10, True)
     writer = StlAPI_Writer()
     writer.ASCIIMode = False
     writer.Write(shape, path)
+    m = trimesh.load(path)
+    if isinstance(m, trimesh.Trimesh):
+        parts = m.split(only_watertight=False)
+        if len(parts) > 1:
+            main_part = max(parts, key=lambda p: len(p.faces))
+            main_part.export(path)
+            m = main_part
+        if not m.is_watertight:
+            trimesh.repair.fill_holes(m)
+            if not m.is_watertight:
+                _stitch_paired_boundary_loops(m)
+            if m.is_watertight:
+                m.export(path)
 
 
 def create_xde_doc():
@@ -1896,9 +2113,7 @@ def export_assembly_step(
                 sh = translate_shape(load_brep(f"{db_gen_dir}/{bname}.brep"), *CHARIOT_TO_LINEUX_VEC)
                 lbl_name = "[a]_probe_mount_cartographer_db" if bname == "probe_mount_cartographer_db" else bname
                 add_colored_part(shape_tool, color_tool, sh, lbl_name, bcol)
-            from src.chariot_dragon_burner.generator import build_front_plate_universal_9mm_inserts
-
-            for iname, ish in build_front_plate_universal_9mm_inserts():
+            for iname, ish in build_front_plate_lineux_9mm_inserts():
                 add_colored_part(
                     shape_tool,
                     color_tool,
@@ -2046,11 +2261,11 @@ def export_all_variants():
         ),
     ]
 
-    from src.chariot_dragon_burner.generator import build_front_plate_universal_9mm_inserts, place_flat_on_bed
+    from src.chariot_dragon_burner.generator import place_flat_on_bed
 
-    fp_univ_inserts_lineux = [
+    fp_lineux_inserts_lineux = [
         (iname, translate_shape(ish, *CHARIOT_TO_LINEUX_VEC))
-        for iname, ish in build_front_plate_universal_9mm_inserts()
+        for iname, ish in build_front_plate_lineux_9mm_inserts()
     ]
 
     gen_cache_dir = f"{CACHE_DIR}/generated"
@@ -2075,17 +2290,17 @@ def export_all_variants():
 
             col = COLOR_ACCENT if pname.startswith("[a]_") else COLOR_PRIMARY
             step_path = os.path.join(cad_dir, f"{pname}.step")
-            if pname == "front_plate_universal_9mm":
+            if pname == "front_plate_lineux_9mm":
                 doc_fp, st_fp, ct_fp = create_xde_doc()
                 add_colored_part(st_fp, ct_fp, pshape, pname, col)
-                for iname, ish in fp_univ_inserts_lineux:
+                for iname, ish in fp_lineux_inserts_lineux:
                     add_colored_part(st_fp, ct_fp, ish, iname, [0.85, 0.65, 0.18])
                 write_xde_step(doc_fp, step_path)
             else:
                 export_single_part_step(pshape, pname, col, step_path)
             stl_shape = (
                 place_flat_on_bed(pshape, (0, 0, 0), (1, 0, 0), -90.0)
-                if pname == "front_plate_universal_9mm"
+                if pname == "front_plate_lineux_9mm"
                 else pshape
             )
             export_stl(stl_shape, os.path.join(stl_dir, f"{pname}.stl"))

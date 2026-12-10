@@ -716,7 +716,7 @@ def render_chariot_9mm_universal_2d(out_dir: str):
     db_gen_dir = "cache/chariot_dragon_burner/generated"
     pfx = "Variant_C_Chariot_9mm_Universal_14.5mm"
 
-    vc_fp = load_brep(f"{gen_dir}/{pfx}_front_plate_universal_9mm.brep")
+    vc_fp = load_brep(f"{gen_dir}/{pfx}_front_plate_lineux_9mm.brep")
     vc_cbase = load_brep(f"{gen_dir}/{pfx}_carriage_base.brep")
     vc_sg = load_brep(f"{gen_dir}/{pfx}_carriage_side_grip.brep")
     vc_aduct = load_brep(f"{gen_dir}/{pfx}_a_duct.brep")
@@ -745,7 +745,7 @@ def render_chariot_9mm_universal_2d(out_dir: str):
         sc = 6.2
         return (int(55 + (y - 110.0) * sc), int(H - 85 - (z - 5.0) * sc))
 
-    draw.text((40, 14), "1. Chariot 9mm Universal Centerline (X=126.70): front_plate_universal_9mm + Bolt-On Lineux", fill=(240, 242, 250))
+    draw.text((40, 14), "1. Chariot 9mm Lineux Centerline (X=126.70): front_plate_lineux_9mm + Bolt-On Lineux", fill=(240, 242, 250))
     for yg in range(115, 206, 10):
         a, b = p1_yz(yg, 6), p1_yz(yg, 155)
         draw.line([a, b], fill=(28, 32, 42), width=1)
@@ -811,12 +811,12 @@ def render_chariot_9mm_universal_2d(out_dir: str):
                 if len(pts) >= 2:
                     draw.line(pts, fill=col, width=w)
 
-    # Panel 3: Front XZ Section at Y=158.0 mm (front_plate_universal_9mm Dual Pattern + Arch + Drop-In U-Slot)
+    # Panel 3: Front XZ Section at Y=158.0 mm (front_plate_lineux_9mm Lineux Pattern + Arch + Embossed LX)
     def p3_xz(x, z):
         sc = 7.4
         return (int(1245 + (x - 96.0) * sc), int(H - 85 - (z - 5.0) * sc))
 
-    draw.text((1240, 14), "3. Front Plate XZ (Y=158.0): Dual Hole Pattern, LED Arch, M3x12 Drop-In Slot & Stepper", fill=(240, 242, 250))
+    draw.text((1240, 14), "3. Front Plate XZ (Y=158.0): Lineux 4-Insert Pattern, LED Arch, Embossed 'LX' & Stepper", fill=(240, 242, 250))
     for sh, col, w in [
         (vc_fp, (50, 205, 145), 3),
         (bc_l, (255, 95, 180), 2),
@@ -832,7 +832,7 @@ def render_chariot_9mm_universal_2d(out_dir: str):
                 draw.line(pts, fill=col, width=w)
 
     legend = [
-        ("front_plate_universal_9mm", (50, 205, 145)),
+        ("front_plate_lineux_9mm", (50, 205, 145)),
         ("carriage_base (bolt-on)", (60, 170, 255)),
         ("mcm_9mm_db", (255, 80, 95)),
         ("belt_clips_9mm", (255, 95, 180)),
@@ -852,6 +852,197 @@ def render_chariot_9mm_universal_2d(out_dir: str):
     print(f"Saved {out_path}")
 
 
+def _solid_polygons_2d(shape, axis: str, val: float):
+    """Slices `shape` on an orthogonal plane and reconstructs solid-only Shapely polygons via even-odd ring depth."""
+    from shapely.geometry import Polygon
+    from src.chariot_dragon_burner.verify_2d import polylines_to_polygons, section_polylines_2d
+
+    raw = polylines_to_polygons(section_polylines_2d(shape, axis, val))
+    if not raw:
+        return []
+    exteriors = [Polygon(p.exterior) for p in raw]
+    solids = []
+    for i, p in enumerate(raw):
+        pt = p.representative_point()
+        depth = sum(1 for j, q in enumerate(exteriors) if i != j and q.contains(pt))
+        if depth % 2 == 0:
+            solids.append(p)
+    return solids
+
+
+def verify_front_plate_lineux_9mm_2d(out_dir: str) -> None:
+    """Runs 2D planar cross-section verification & renders diagnostic sheet for `front_plate_lineux_9mm`."""
+    import trimesh
+    from OCP.BRepCheck import BRepCheck_Analyzer
+    from src.chariot_dragon_burner.verify_2d import min_polygon_distance
+    from src.siboor_lineux.generator import OUTPUT_ROOT, count_solids
+
+    os.makedirs(out_dir, exist_ok=True)
+    gen_dir = f"{CACHE_DIR}/generated"
+    db_gen_dir = "cache/chariot_dragon_burner/generated"
+    pfx = "Variant_C_Chariot_9mm_Universal_14.5mm"
+    inv = tuple(-v for v in CHARIOT_TO_LINEUX_VEC)
+
+    fp = translate_shape(load_brep(f"{gen_dir}/{pfx}_front_plate_lineux_9mm.brep"), *inv)
+    cbase = translate_shape(load_brep(f"{gen_dir}/{pfx}_carriage_base.brep"), *inv)
+    led = translate_shape(load_brep(f"{gen_dir}/{pfx}_led_mount.brep"), *inv)
+    aduct = translate_shape(load_brep(f"{gen_dir}/{pfx}_a_duct.brep"), *inv)
+    mcm9 = load_brep(f"{db_gen_dir}/main_carriage_mount_9mm_db.brep")
+    bc_r = load_brep(f"{db_gen_dir}/belt_clip_9mm_r.brep")
+    bc_l = load_brep(f"{db_gen_dir}/belt_clip_9mm_l.brep")
+    probe = load_brep(f"{db_gen_dir}/probe_mount_cartographer_db.brep")
+
+    stl_path = os.path.join(OUTPUT_ROOT, pfx, "STL", "front_plate_lineux_9mm.stl")
+    m = trimesh.load(stl_path)
+    min_z = float(m.bounds[0][2])
+    bot_mask = (m.triangles_center[:, 2] < 0.15) & (m.face_normals[:, 2] < -0.95)
+    bot_area = float(m.area_faces[bot_mask].sum())
+    bodies = len(m.split(only_watertight=False))
+    stl_ok = bool(m.is_watertight and bodies == 1 and abs(min_z) < 0.02 and bot_area >= 1200.0)
+    brep_ok = bool(BRepCheck_Analyzer(fp).IsValid() and count_solids(fp) == 1)
+
+    # 2D clearance & geometry checks
+    d_clip_44 = min(
+        min_polygon_distance(_solid_polygons_2d(fp, "Z", 44.30), _solid_polygons_2d(bc_r, "Z", 44.30)),
+        min_polygon_distance(_solid_polygons_2d(fp, "Z", 44.30), _solid_polygons_2d(bc_l, "Z", 44.30)),
+    )
+    d_clip_31 = min(
+        min_polygon_distance(_solid_polygons_2d(fp, "Z", 31.49), _solid_polygons_2d(bc_r, "Z", 31.49)),
+        min_polygon_distance(_solid_polygons_2d(fp, "Z", 31.49), _solid_polygons_2d(bc_l, "Z", 31.49)),
+    )
+    d_led_arch = min_polygon_distance(_solid_polygons_2d(fp, "Z", 16.00), _solid_polygons_2d(led, "Z", 16.00))
+    d_led_bridge_y = min_polygon_distance(_solid_polygons_2d(fp, "Y", -66.90), _solid_polygons_2d(led, "Y", -66.90))
+    d_led_bridge_x = min_polygon_distance(_solid_polygons_2d(fp, "X", 0.00), _solid_polygons_2d(led, "X", 0.00))
+    d_cbase_x0 = min_polygon_distance(_solid_polygons_2d(fp, "X", 0.00), _solid_polygons_2d(cbase, "X", 0.00))
+    d_cbase_x3 = min_polygon_distance(_solid_polygons_2d(fp, "X", 3.00), _solid_polygons_2d(cbase, "X", 3.00))
+    d_aduct_24 = min_polygon_distance(_solid_polygons_2d(fp, "Z", 24.09), _solid_polygons_2d(aduct, "Z", 24.09))
+    d_probe_12 = min_polygon_distance(_solid_polygons_2d(fp, "Z", 12.00), _solid_polygons_2d(probe, "Z", 12.00))
+
+    # Verify embossed "LX" glyphs & zero Dragon Burner remnants
+    lx_polys = [
+        p
+        for p in _solid_polygons_2d(fp, "Y", -66.50)
+        if p.bounds[0] >= -7.0 and p.bounds[2] <= 7.0 and p.bounds[1] >= 45.0 and p.bounds[3] <= 53.5
+    ]
+    no_db_tabs = len(_solid_polygons_2d(fp, "Z", -1.75)) == 0
+    # Verify top-center Z=54.40 is solid (no U-slot) and no Orbiter2_Mount relief step at Z=55.0
+    top_center_solid = any(
+        p.bounds[0] <= -20.0 and p.bounds[2] >= 20.0 and abs(p.bounds[1] - (-67.00)) < 0.05
+        for p in _solid_polygons_2d(fp, "Z", 55.00)
+    )
+
+    checks = [
+        ("BRep valid & single solid", brep_ok, f"valid={BRepCheck_Analyzer(fp).IsValid()}, solids={count_solids(fp)}"),
+        ("STL watertight & flat on bed", stl_ok, f"wt={m.is_watertight}, bodies={bodies}, min_z={min_z:.4f}, area={bot_area:.1f}mm2"),
+        ("9mm belt clip clearance (Z=44.30 / 31.49)", d_clip_44 >= 0.35 and d_clip_31 >= 0.35, f"Z44.3={d_clip_44:.3f}mm, Z31.5={d_clip_31:.3f}mm"),
+        ("led_mount NeoPixel arch & bridge clearance", d_led_arch >= 0.50 and d_led_bridge_y >= 0.20 and d_led_bridge_x >= 0.25, f"arch={d_led_arch:.3f}mm, brY={d_led_bridge_y:.3f}mm, brX={d_led_bridge_x:.3f}mm"),
+        ("carriage_base flush mate & LX recess", d_cbase_x0 >= 0.005 and d_cbase_x3 >= 0.005, f"X0={d_cbase_x0:.3f}mm, X3={d_cbase_x3:.3f}mm"),
+        ("[a]_duct & probe mount clearance", d_aduct_24 >= 0.50 and d_probe_12 >= 10.0, f"aduct={d_aduct_24:.3f}mm, probe={d_probe_12:.3f}mm"),
+        ("Embossed 'LX' glyphs & zero DB features", len(lx_polys) == 2 and no_db_tabs and top_center_solid, f"glyphs={len(lx_polys)}, no_db_tabs={no_db_tabs}, no_u_slot={top_center_solid}"),
+    ]
+    print("\n=== front_plate_lineux_9mm 2D Verification ===")
+    for cname, ok, msg in checks:
+        print(f"  [{'PASS' if ok else 'FAIL'}] {cname}: {msg}")
+    if not all(c[1] for c in checks):
+        raise RuntimeError("front_plate_lineux_9mm 2D verification failed")
+
+    # Render 4-panel 2D diagnostic image (Chariot frame, cleanly spaced 2x2 grid)
+    W, H = 1840, 1200
+    img = Image.new("RGB", (W, H), (16, 18, 24))
+    draw = ImageDraw.Draw(img)
+
+    # Panel 1 (Top-Left): XZ Front Section @ Y = -66.50 mm (Embossed LX, LED bridge pocket, inserts & counterbores)
+    def p1_xz(x, z):
+        sc = 7.8
+        return (int(330 + x * sc), int(535 - (z - 5.0) * sc))
+
+    draw.text((40, 14), "1. XZ Front Section (Y=-66.50mm): Embossed 'LX', Lineux 4-Inserts & Zero DB U-Slot", fill=(240, 242, 250))
+    for sh, col, w in [
+        (fp, (50, 205, 145), 2),
+        (led, (255, 140, 60), 2),
+        (probe, (255, 110, 220), 1),
+    ]:
+        for seg in section_wires_2d(sh, "Y", -66.50):
+            pts = [p1_xz(x, z) for x, z in seg]
+            if len(pts) >= 2:
+                draw.line(pts, fill=col, width=w)
+
+    # Panel 2 (Top-Right): XY Section @ Z = 44.30 mm (Upper Lineux Inserts X=+-12.50 vs Belt Clips & MGN12H)
+    def p2_xy(x, y):
+        sc = 11.2
+        return (int(1310 + x * sc), int(525 - (-40.0 - y) * sc))
+
+    draw.text((940, 14), "2. XY @ Z=44.30mm: Upper Inserts (X=+-12.50), Belt Clips & Solid Walls", fill=(240, 242, 250))
+    for sh, col, w in [
+        (mcm9, (255, 80, 95), 2),
+        (bc_l, (255, 95, 180), 2),
+        (bc_r, (255, 95, 180), 2),
+        (fp, (50, 205, 145), 3),
+        (cbase, (60, 170, 255), 2),
+    ]:
+        for seg in section_wires_2d(sh, "Z", 44.30):
+            pts = [p2_xy(x, y) for x, y in seg]
+            if len(pts) >= 2:
+                draw.line(pts, fill=col, width=w)
+
+    # Panel 3 (Bottom-Left): XY Section @ Z = 16.00 mm (led_mount NeoPixel Arch Recess & Lower Carriage Bolts)
+    def p3_xy(x, y):
+        sc = 8.4
+        return (int(330 + x * sc), int(1090 - (-42.0 - y) * sc))
+
+    draw.text((40, 605), "3. XY @ Z=16.00mm: led_mount Arch Recess (Y=-60.50) & Lower Bolts", fill=(240, 242, 250))
+    for sh, col, w in [
+        (mcm9, (255, 80, 95), 2),
+        (fp, (50, 205, 145), 3),
+        (led, (255, 140, 60), 2),
+        (aduct, (255, 200, 30), 2),
+    ]:
+        for seg in section_wires_2d(sh, "Z", 16.00):
+            pts = [p3_xy(x, y) for x, y in seg]
+            if len(pts) >= 2:
+                draw.line(pts, fill=col, width=w)
+
+    # Panel 4 (Bottom-Right): YZ Center Section @ X = +3.00 mm (LX Pocket, LED Bridge Relief, cbase Mate & Full Z=58 Top)
+    def p4_yz(y, z):
+        sc = 6.2
+        return (int(1310 + (y + 60.0) * sc), int(1080 - (z + 4.0) * sc))
+
+    draw.text((940, 605), "4. YZ @ X=+3.00mm: Embossed 'LX' Recess, LED Bridge Relief & Full Z=58 Top", fill=(240, 242, 250))
+    for sh, col, w in [
+        (mcm9, (255, 80, 95), 2),
+        (fp, (50, 205, 145), 3),
+        (cbase, (60, 170, 255), 2),
+        (led, (255, 140, 60), 2),
+        (probe, (255, 110, 220), 2),
+    ]:
+        for seg in section_wires_2d(sh, "X", 3.00):
+            pts = [p4_yz(y, z) for y, z in seg]
+            if len(pts) >= 2:
+                draw.line(pts, fill=col, width=w)
+
+    legend = [
+        ("front_plate_lineux_9mm", (50, 205, 145)),
+        ("carriage_base", (60, 170, 255)),
+        ("main_carriage_mount_9mm", (255, 80, 95)),
+        ("belt_clip_9mm", (255, 95, 180)),
+        ("led_mount", (255, 140, 60)),
+        ("[a]_duct", (255, 200, 30)),
+        ("probe_mount_db", (255, 110, 220)),
+    ]
+    lx = 40
+    for lname, lcol in legend:
+        draw.rectangle([lx, H - 35, lx + 16, H - 19], fill=lcol)
+        draw.text((lx + 22, H - 35), lname, fill=(225, 230, 240))
+        lx += 245
+
+    fp_out = os.path.join(out_dir, "siboor_lineux_front_plate_9mm_2d.png")
+    img.save(fp_out)
+    print(f"Saved {fp_out}")
+
+
 if __name__ == "__main__":
-    artifact_dir = r"C:\Users\ksall\.gemini\antigravity\brain\fb7972a7-fa05-4a46-93ba-b2edb764e327"
+    artifact_dir = r"C:\Users\ksall\.gemini\antigravity\brain\0a16d542-255f-41a5-80cb-0d1d7c5edeb1"
     render_variant_comparison(artifact_dir)
+    verify_front_plate_lineux_9mm_2d(artifact_dir)
+    render_chariot_9mm_universal_2d(os.path.join("Siboor Lineux Mod", "docs"))
+    verify_front_plate_lineux_9mm_2d(os.path.join("Siboor Lineux Mod", "docs"))
