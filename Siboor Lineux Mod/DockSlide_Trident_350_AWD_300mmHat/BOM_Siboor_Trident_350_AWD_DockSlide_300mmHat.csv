@@ -1,0 +1,56 @@
+Category,Item,Qty_4Tools,Qty_5Tools,Qty_6Tools,Qty_8Tools_Max,Specification,Notes
+Frame & 300mm Hat,2020 T-slot extrusion 300mm,4,4,4,4,300 mm cut,4x vertical corner posts for 300 mm hat
+Frame & 300mm Hat,2020 T-slot extrusion 470mm,4,4,4,4,470 mm cut,4x top horizontal perimeter extrusions
+Frame & 300mm Hat,2020 T-slot extrusion 365mm,2,2,2,2,365 mm cut,Internal DockSlide vertical rail posts (Z=-65..+300)
+Frame & 300mm Hat,2020 T-slot extrusion 345mm (tapped ends),1,1,1,1,345 mm cut M5 tapped both ends,Narrowed DockSlide dock crossbar (X=-172.5..+172.5)
+Frame & 300mm Hat,2020 hidden corner bracket,8,8,8,8,L-type (or blind joints),Top hat corners
+Frame & 300mm Hat,Side enclosure panel (transparent),2,2,2,2,504 x 294 x 3 mm acrylic/PC,Left and right hat panels (verify inset)
+Frame & 300mm Hat,Rear enclosure panel (opaque),1,1,1,1,484 x 294 x 3 mm ACM/ABS,Rear hat panel
+Frame & 300mm Hat,Top enclosure panel (transparent),1,1,1,1,484 x 504 x 3 mm acrylic/PC,Top lid panel
+Frame & 300mm Hat,Foam tape (EPDM),1,1,1,1,~4 m x 6 mm x 1-3 mm,Perimeter panel sealing
+Frame & 300mm Hat,Optional hat front door panel,1,1,1,1,480 x 294 x 3 mm acrylic/PC,Above stock Siboor door
+DockSlide Motion,MGN9C linear rail + block,2,2,2,2,250 mm rail standard length,Mounted on inner faces X=+-215 (Z=-15..+235)
+DockSlide Motion,NEMA 17 42-40 stepper motor,2,2,2,2,LDO-42STH40-1684AC,Top stationary DockSlide drives
+DockSlide Motion,GT2 20T drive pulley 9mm ID5,2,2,2,2,20T 9 mm belt width 5 mm bore,On motor shafts
+DockSlide Motion,GT2 20T toothed idler 9mm ID5,2,2,2,2,20T 9 mm belt width 5 mm bore,In bottom idler forks
+DockSlide Motion,Gates 2GT 9mm timing belt,1,1,1,1,2.0 m total (2x ~0.75 m),Vertical closed-loop drives
+DockSlide Motion,Endstop microswitch,2,2,2,2,KW11 / Omron D2F style,Mounted on idler upper caps
+DockSlide Fasteners,M3x5x4 brass heat-set insert,2,2,2,2,OD 5 mm x L 4 mm,Mount belt clamp anchors
+DockSlide Fasteners,M3x8 BHCS,8,8,8,8,Socket button head,NEMA 17 motors (4 each)
+DockSlide Fasteners,M3x8 SHCS,24,24,24,24,Socket head cap,MGN9 rails to 365mm posts
+DockSlide Fasteners,M3x20 BHCS,2,2,2,2,Socket button head,Fixed belt clamp bolts
+DockSlide Fasteners,M3x25 SHCS,8,8,8,8,Socket head cap,Mounts to MGN9C blocks
+DockSlide Fasteners,M3x40 SHCS,2,2,2,2,Socket head cap,Belt tensioner jack bolts
+DockSlide Fasteners,M2/M2.5x10 SHCS,4,4,4,4,Match microswitch holes,2 per endstop microswitch
+DockSlide Fasteners,M3 T-nut,24,24,24,24,2020 T-slot,MGN9 rail mounting
+DockSlide Fasteners,M5x10 BHCS,44,44,44,44,Socket button head,Idlers(6) motor mounts(8) sockets(4) clamps(10) joiners(16)
+DockSlide Fasteners,M5x20 BHCS,4,4,4,4,Socket button head,Idler axles(2) crossbar end bolts(2)
+DockSlide Fasteners,M5 T-nut,40,40,40,40,2020 T-slot,Matches all M5x10 bolts
+Voron Docks v14,M3x5x4 brass heat-set insert,12,15,18,24,3 per dock,Voron standard OD 5 mm
+Voron Docks v14,M3 hex nut (DIN 934),4,5,6,8,1 per dock,
+Voron Docks v14,M3 washer (DIN 125),8,10,12,16,2 per dock,
+Voron Docks v14,M3x6 SHCS,8,10,12,16,2 per dock,
+Voron Docks v14,M3x8 SHCS,12,15,18,24,3 per dock,
+Voron Docks v14,M3x10 SHCS,16,20,24,32,4 per dock,
+Voron Docks v14,M3 T-nut (2020),16,20,24,32,4 per dock,Mounts dock_mount & nozzle_blocker_mount to 345mm bar
+Voron Docks v14,M3 OD5x35mm threaded dowel pin,4,5,6,8,5x35xM3 (1 per dock),
+Voron Docks v14,6x3mm N52 magnet,8,10,12,16,2 per dock,
+Voron Docks v14,Silicone brush strip,4,5,6,8,Creality K1 cut strip (1 per dock),1 strip yields 2-3 docks
+Voron Docks v14,AA battery contact terminal,4,5,6,8,1 per dock,Verify dimensions against CAD
+Toolheads (Ref),M3x5x4 brass heat-set insert,36,45,54,72,9 per tool,
+Toolheads (Ref),M3x6 FHCS,4,5,6,8,1 per tool,
+Toolheads (Ref),M3x8 set screw,4,5,6,8,1 per tool,
+Toolheads (Ref),M3x8 SHCS,8,10,12,16,2 per tool,
+Toolheads (Ref),M3x10 BHCS,8,10,12,16,2 per tool,
+Toolheads (Ref),M3x12 BHCS,8,10,12,16,2 per tool,
+Toolheads (Ref),M3x15/16 BHCS,8,10,12,16,2 per tool,
+Toolheads (Ref),M3 cap nut (DIN 1587),4,5,6,8,1 per tool,
+Toolheads (Ref),M5 OD7x3mm SS bushing,12,15,18,24,3 per tool,Kinematic coupling
+Toolheads (Ref),6x3mm N52 magnet,12,15,18,24,3 per tool,
+Toolheads (Ref),8x5mm N52 magnet,12,15,18,24,3 per tool,
+Toolheads (Ref),5mm steel/magnet ball,4,5,6,8,1 per tool,
+Toolheads (Ref),M3x6mm dowel pin,4,5,6,8,1 per tool,
+Toolheads (Ref),3010 axial fan (24V),4,5,6,8,1 per tool,Hotend heatsink cooling
+Toolheads (Ref),JST-XH 4p + Molex 1x2p M/F pair,4,5,6,8,1 set per tool,Or Molex 2x3p alt
+Toolheads (Ref),PTFE tube ID2 OD4mm,4,5,6,8,35-47 mm per tool,Length depends on hotend
+Toolheads (Ref),Hotend (standard length),4,5,6,8,Rapido HF/V6 CHP/CHC Pro/Revo/TZ V6 3.0,Matches nozzle_blocker_mount.stl
