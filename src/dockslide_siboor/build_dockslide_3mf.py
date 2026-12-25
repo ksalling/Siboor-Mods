@@ -2,7 +2,7 @@
   Siboor Voron Trident 350 AWD — Lineux-Hotswap Belt-Driven DockSlide v3 (300 mm Hat)
 
 Plates (Voron Trident 350x350 mm bed, Sunlu ABS, 0.20mm, 4 walls, 5 top/bot, 40% gyroid, no supports):
-  Plate 1 — Primary ABS: DockSlide AWD Remixed Mechanism + Hat Brackets (14 parts)
+  Plate 1 — Primary ABS: DockSlide AWD Mechanism (10 parts)
   Plate 2 — Primary ABS: 8x Lineux Hotswap Voron Docks, Standard Hotend (24 parts in 8 tool columns)
   Plate 3 — Accent ABS ([a]_): 2x belt tensioner + 8x nozzle blocker (10 parts)
 
@@ -117,7 +117,7 @@ def main():
     items: list[dict] = []
 
     # ------------------------------------------------------------------
-    # PLATE 1 — Primary ABS: AWD DockSlide Mechanism + 300mm Hat Brackets (14 parts)
+    # PLATE 1 — Primary ABS: AWD DockSlide Mechanism (10 parts)
     # Bed: X,Y in [0..350], center (175, 175)
     # ------------------------------------------------------------------
     p1_specs = [
@@ -134,11 +134,7 @@ def main():
         # Rail post frame clamps (40 x 52 mm)
         ("rail_post_frame_clamp_left", load_oriented(os.path.join(REMIX_STL, "rail_post_frame_clamp_left.stl")), 220.0, 140.0),
         ("rail_post_frame_clamp_right", load_oriented(os.path.join(REMIX_STL, "rail_post_frame_clamp_right.stl")), 285.0, 140.0),
-        # 4x hat corner joiners (20 x 60 mm) + 2x rail guards
-        ("hat_corner_joiner_1", load_oriented(os.path.join(REMIX_STL, "hat_corner_joiner.stl")), 55.0, 60.0),
-        ("hat_corner_joiner_2", load_oriented(os.path.join(REMIX_STL, "hat_corner_joiner.stl")), 95.0, 60.0),
-        ("hat_corner_joiner_3", load_oriented(os.path.join(REMIX_STL, "hat_corner_joiner.stl")), 135.0, 60.0),
-        ("hat_corner_joiner_4", load_oriented(os.path.join(REMIX_STL, "hat_corner_joiner.stl")), 175.0, 60.0),
+        # 2x rail guards (hat_corner_joiner removed — using flush internal 2020 straight-line bar connectors at Z=0)
         ("rail_guard_1", best_flat_rotation(os.path.join(STOCK_DS_STL, "rail_guard_x2.stl")), 230.0, 60.0),
         ("rail_guard_2", best_flat_rotation(os.path.join(STOCK_DS_STL, "rail_guard_x2.stl")), 265.0, 60.0),
     ]
@@ -192,7 +188,7 @@ def main():
 
     # Check zero bounding-box overlaps on EVERY plate + inside 350x350 bed (10mm edge margin)
     plate_names = {
-        1: "Primary ABS - DockSlide AWD & Hat Brackets",
+        1: "Primary ABS - DockSlide AWD Mechanism",
         2: "Primary ABS - 8x Voron Docks (Std Hotend)",
         3: "Accent ABS - Tensioners & Nozzle Blockers",
     }
@@ -239,7 +235,7 @@ def main():
 
     # Build OrcaSlicer-compatible multi-plate .3mf using proven `build_woodworking_3mfs` helpers
     plates_meta = {
-        1: {"name": "Plate 1 - Primary ABS: DockSlide AWD & Hat Brackets", "color": (52, 152, 219)},
+        1: {"name": "Plate 1 - Primary ABS: DockSlide AWD Mechanism", "color": (52, 152, 219)},
         2: {"name": "Plate 2 - Primary ABS: 8x Voron Docks (Std Hotend)", "color": (46, 204, 113)},
         3: {"name": "Plate 3 - Accent ABS: Tensioners & Nozzle Blockers", "color": (231, 76, 60)},
     }

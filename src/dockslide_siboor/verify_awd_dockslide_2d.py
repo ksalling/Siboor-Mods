@@ -308,7 +308,7 @@ def main():
     # ------------------------------------------------------------------
     fig, axes = plt.subplots(1, 2, figsize=(12, 7.5))
     for ax, xv, ttl in [
-        (axes[0], -180.5, "X = -180.5 mm (Drop-Arm, Crossbar M5 End-Bolt & Motor Mount)"),
+        (axes[0], -180.5, "X = -180.5 mm (Drop-Arm, Crossbar M6 End-Bolt & Motor Mount)"),
         (axes[1], -192.26, "X = -192.26 mm (Belt, Tensioner, Idler Pulley & AWD Motor Gap)"),
     ]:
         pln = gp_Pln(gp_Pnt(xv, 0, 0), gp_Dir(1, 0, 0))

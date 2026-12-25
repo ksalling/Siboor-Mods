@@ -324,9 +324,11 @@ def build_dockslide_mount_awd_left() -> TopoDS_Shape:
     #    27.2 - 24.5 = 2.7 mm; 39.5 - 36.8 = 2.7 mm -> completely clear of MGN9C screw holes!
     sh = cut(sh, box(-188.0, 27.2, -21.0, -184.5, 36.8, 20.5))
 
-    # 5) 1x M5x20 BHCS end-bolt into tapped end of 345 mm 2020 crossbar (axis X, Y=32, Z=-140)
-    sh = cut(sh, cyl(-183.5, RAIL_Y_CENTER, -140.0, 1, 0, 0, 2.75, 16.0))
-    sh = cut(sh, cyl(-183.5, RAIL_Y_CENTER, -140.0, 1, 0, 0, 5.05, 6.0))  # head recess to X=-177.5 (5.0 mm solid flange)
+    # 5) 1x M6x16 or M6x20 BHCS / DIN 7984 low-profile SHCS end-bolt into M6-tapped end of 345 mm 2020 crossbar
+    #    (axis X, Y=32, Z=-140; Ø6.5 mm clearance, Ø11.3 mm counterbore 5.0 mm deep leaving 5.0 mm solid bearing flange
+    #    at X=-177.5..-172.5 and 4.35 mm front/rear walls; 11-15 mm thread engagement, head recessed inside X=-182.5)
+    sh = cut(sh, cyl(-183.5, RAIL_Y_CENTER, -140.0, 1, 0, 0, 3.25, 16.0))
+    sh = cut(sh, cyl(-183.5, RAIL_Y_CENTER, -140.0, 1, 0, 0, 5.65, 6.0))  # head recess to X=-177.5 (5.0 mm solid flange)
 
     # 6) 2x M5x10 BHCS T-slot bolts through top & bottom crossbar flanges (axis Z, X=-166.0, Y=32)
     sh = cut(sh, cyl(-166.0, RAIL_Y_CENTER, -131.0, 0, 0, 1, 2.75, 8.0))

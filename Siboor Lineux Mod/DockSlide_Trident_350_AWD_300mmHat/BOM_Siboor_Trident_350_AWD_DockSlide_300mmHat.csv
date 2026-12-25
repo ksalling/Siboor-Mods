@@ -1,9 +1,10 @@
 Category,Item,Qty_4Tools,Qty_5Tools,Qty_6Tools,Qty_8Tools_Max,Specification,Notes
-Frame & 300mm Hat,2020 T-slot extrusion 300mm,4,4,4,4,300 mm cut,4x vertical corner posts for 300 mm hat
-Frame & 300mm Hat,2020 T-slot extrusion 470mm,4,4,4,4,470 mm cut,4x top horizontal perimeter extrusions
+Frame & 300mm Hat,2020 T-slot extrusion 300mm,4,4,4,4,300 mm cut (2x Ø5.5-6.0mm blind-joint holes 10mm from TOP end),4x vertical corner posts for 300 mm hat; drill two outer walls for 4 mm hex key access
+Frame & 300mm Hat,2020 T-slot extrusion 470mm,4,4,4,4,470 mm cut M6 tapped both ends (Ø5.0mm bore),4x top horizontal perimeter extrusions
 Frame & 300mm Hat,2020 T-slot extrusion 365mm,2,2,2,2,365 mm cut,Internal DockSlide vertical rail posts (Z=-65..+300)
-Frame & 300mm Hat,2020 T-slot extrusion 345mm (tapped ends),1,1,1,1,345 mm cut M5 tapped both ends,Narrowed DockSlide dock crossbar (X=-172.5..+172.5)
-Frame & 300mm Hat,2020 hidden corner bracket,8,8,8,8,L-type (or blind joints),Top hat corners
+Frame & 300mm Hat,2020 T-slot extrusion 345mm (tapped ends),1,1,1,1,345 mm cut M6 tapped both ends (Ø5.0mm bore),Narrowed DockSlide dock crossbar (X=-172.5..+172.5)
+Frame & 300mm Hat,M6x16 low-profile BHCS or DIN 7984 SHCS,8,8,8,8,Blind-joint top corner screws (Ø10.0-10.5mm head),Joins 4x 470mm M6-tapped bars to 4x 300mm verticals (test-fit head in 2020 T-slot)
+Frame & 300mm Hat,2020 internal straight-line bar connector,4-8,4-8,4-8,4-8,Flush slide-in T-slot connector with set screws,Splices 300mm hat verticals to stock frame at Z=0 flush for flat panels (4 min; 8 for 2/corner)
 Frame & 300mm Hat,Side enclosure panel (transparent),2,2,2,2,504 x 294 x 3 mm acrylic/PC,Left and right hat panels (verify inset)
 Frame & 300mm Hat,Rear enclosure panel (opaque),1,1,1,1,484 x 294 x 3 mm ACM/ABS,Rear hat panel
 Frame & 300mm Hat,Top enclosure panel (transparent),1,1,1,1,484 x 504 x 3 mm acrylic/PC,Top lid panel
@@ -23,9 +24,10 @@ DockSlide Fasteners,M3x25 SHCS,8,8,8,8,Socket head cap,Mounts to MGN9C blocks
 DockSlide Fasteners,M3x40 SHCS,2,2,2,2,Socket head cap,Belt tensioner jack bolts
 DockSlide Fasteners,M2/M2.5x10 SHCS,4,4,4,4,Match microswitch holes,2 per endstop microswitch
 DockSlide Fasteners,M3 T-nut,24,24,24,24,2020 T-slot,MGN9 rail mounting
-DockSlide Fasteners,M5x10 BHCS,44,44,44,44,Socket button head,Idlers(6) motor mounts(8) sockets(4) clamps(10) joiners(16)
-DockSlide Fasteners,M5x20 BHCS,4,4,4,4,Socket button head,Idler axles(2) crossbar end bolts(2)
-DockSlide Fasteners,M5 T-nut,40,40,40,40,2020 T-slot,Matches all M5x10 bolts
+DockSlide Fasteners,M5x10 BHCS,28,28,28,28,Socket button head,Idlers(6) motor mounts(8) sockets(4) clamps(10)
+DockSlide Fasteners,M5x20 BHCS,2,2,2,2,Socket button head,Idler pulley axles (2)
+DockSlide Fasteners,M5 T-nut,28,28,28,28,2020 T-slot,Matches all 28x M5x10 bolts
+DockSlide Fasteners,M6x16 or M6x20 BHCS / DIN 7984 SHCS,2,2,2,2,Low-profile button/socket head,Crossbar M6-tapped end-bolts into dockslide_mount_awd_left/right (10x M6x16 pack covers hat+crossbar)
 Voron Docks v14,M3x5x4 brass heat-set insert,12,15,18,24,3 per dock,Voron standard OD 5 mm
 Voron Docks v14,M3 hex nut (DIN 934),4,5,6,8,1 per dock,
 Voron Docks v14,M3 washer (DIN 125),8,10,12,16,2 per dock,

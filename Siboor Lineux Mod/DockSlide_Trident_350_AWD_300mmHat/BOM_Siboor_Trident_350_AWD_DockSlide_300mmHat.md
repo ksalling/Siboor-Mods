@@ -15,12 +15,12 @@ Complete Bill of Materials, extrusion cut list, enclosure panel sizes, printed p
 
 | Item | Qty | Specification / Cut Length | Notes |
 |---|---:|---|---|
-| 2020 T-slot extrusion | 4 | **300 mm** | Vertical corner posts for 300 mm hat (`Z = 0..+300 mm`) |
-| 2020 T-slot extrusion | 4 | **470 mm** | Top horizontal perimeter of 300 mm hat (`Z = +280..+300 mm`) |
+| 2020 T-slot extrusion | 4 | **300 mm** (**2× Ø5.5–6.0 mm** access holes `10 mm` from TOP end) | Vertical corner posts for 300 mm hat (`Z = 0..+300 mm`); drill the two outer walls at top for 4 mm hex key blind-joint access |
+| 2020 T-slot extrusion | 4 | **470 mm** (both ends **M6-tapped**) | Top horizontal perimeter of 300 mm hat (`Z = +280..+300 mm`); Ø5.0 mm center bore tapped M6 |
 | 2020 T-slot extrusion | 2 | **365 mm** | Internal DockSlide vertical rail posts (`X = ±235..±215, Y = 22..42, Z = -65..+300 mm`) |
-| 2020 T-slot extrusion | 1 | **345 mm** (both ends **M5-tapped**) | Narrowed DockSlide dock crossbar (`X = -172.5..+172.5 mm`) |
-| 2020 hidden corner bracket | 8 | Standard L-type (or blind joints) | Joins the 4 top `470 mm` extrusions to the 4 `300 mm` vertical posts |
-| 2020 straight external joiner | 4 | Printed `hat_corner_joiner.stl` (or aluminum) | Bolts 300 mm hat verticals to stock Trident corner posts |
+| 2020 T-slot extrusion | 1 | **345 mm** (both ends **M6-tapped**) | Narrowed DockSlide dock crossbar (`X = -172.5..+172.5 mm`); Ø5.0 mm center bore tapped M6 |
+| Blind-joint corner screw | 8 | **M6×16 low-profile BHCS or DIN 7984 low-profile SHCS** | Joins the 4 top `470 mm` M6-tapped extrusions to the 4 `300 mm` vertical posts (test-fit head width in your 2020 T-slot: DIN 7984 M6 is Ø10.0×4.0 mm, ISO 7380 M6 BHCS is Ø10.5×3.3 mm) |
+| 2020 internal straight-line bar connector | 4–8 | Flush slide-in slot bar with set screws | Splices 300 mm hat verticals to stock Trident corner posts at `Z = 0` flush inside outer T-slots so panels sit flat without cutouts (4 min, 8 for 2 per corner) |
 | Enclosure side panel (transparent) | 2 | **504 × 294 mm**, 3 mm acrylic/PC | Left & right 300 mm hat sides (verify inset with clips & foam tape) |
 | Enclosure rear panel (opaque) | 1 | **484 × 294 mm**, 3 mm ACM/ABS | Rear 300 mm hat panel |
 | Enclosure top panel (transparent) | 1 | **484 × 504 mm**, 3 mm acrylic/PC | Hat lid |
@@ -47,9 +47,10 @@ Complete Bill of Materials, extrusion cut list, enclosure panel sizes, printed p
 | M3×40 SHCS | 2 | Socket head cap | Belt tensioner jack bolts (`[a]_belt_tensioner_x2`) |
 | M2 or M2.5×10 SHCS | 4 | Self-tapping or matching switch holes | Endstop microswitches (2 per switch) |
 | M3 hammerhead / spring T-nut | 22–26 | For 2020 T-slot | MGN9 rails on 365 mm posts |
-| M5×10 BHCS | 44 | Socket button head | Idlers (6) + motor mounts (8) + crossbar sockets (4) + post frame clamps (10) + hat corner joiners (16) |
-| M5×20 BHCS | 4 | Socket button head | Idler pulley axles (2) + crossbar tapped end-bolts (2) |
-| M5 spring/roll-in T-nut | 40 | For 2020 T-slot | Matches all M5×10 BHCS mounting points above |
+| M5×10 BHCS | 28 | Socket button head | Idlers (6) + motor mounts (8) + crossbar sockets (4) + post frame clamps (10) |
+| M5×20 BHCS | 2 | Socket button head | Idler pulley axles (2) |
+| M5 spring/roll-in T-nut | 28 | For 2020 T-slot | Matches all 28× M5×10 BHCS mounting points above |
+| M6×16 or M6×20 BHCS / DIN 7984 low-profile SHCS | 2 | Low-profile button/socket head | Crossbar M6-tapped end-bolts into `dockslide_mount_awd_left/right` (a single pack of **10× M6×16** covers both the 8× hat blind joints and 2× crossbar ends) |
 
 ---
 
@@ -120,8 +121,9 @@ Per-toolhead quantities from `Lineux Hotswap BOM Beta r2.xlsx` (`Tool` sheet, ba
 | 1 | `dockslide_motor_mount_awd_right.stl` | **AWD Remix** | 1 | Primary | Flat on motor face (`Y=47`) |
 | 1 | `rail_post_frame_clamp_left.stl` | **AWD Remix** | 1 | Primary | Flat on rear face |
 | 1 | `rail_post_frame_clamp_right.stl` | **AWD Remix** | 1 | Primary | Flat on rear face |
-| 1 | `hat_corner_joiner.stl` | **AWD Remix** | 4 | Primary | Flat on broad face |
 | 1 | `rail_guard_x2.stl` | Stock `Lineux-Hotswap` | 2 | Primary | Flat on base |
+
+> **44 parts total** (Plate 1: 10 parts, Plate 2: 24 parts, Plate 3: 10 parts). The 4× `hat_corner_joiner.stl` brackets were removed from Plate 1 in favor of flush internal 2020 straight-line bar connectors at `Z = 0`; `hat_corner_joiner` remains archived in `CAD/` and `STL/` if ever needed.
 | 2 | `dock.stl` | Stock `Lineux-Hotswap` (`Voron`) | 8 | Primary | Flat on rear/bottom |
 | 2 | `dock_mount.stl` | Stock `Lineux-Hotswap` (`Voron`) | 8 | Primary | Flat on base |
 | 2 | `nozzle_blocker_mount.stl` | Stock `Lineux-Hotswap` (`Voron`) | 8 | Primary | Flat on side/base |
